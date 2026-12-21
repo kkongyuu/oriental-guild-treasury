@@ -1332,19 +1332,38 @@
     }
   }
 
-  // ---------- Render Dark-Gold Vault Summary Table JPEG for Discord ----------
-  function buildVaultTableBase64(extraNewItem) {
+  function loadCanvasImage(src) {
+    return new Promise((resolve) => {
+      if (!src) { resolve(null); return; }
+      const img = new Image();
+      img.crossOrigin = "anonymous";
+      const timer = setTimeout(() => resolve(null), 3500);
+      img.onload = () => { clearTimeout(timer); resolve(img); };
+      img.onerror = () => { clearTimeout(timer); resolve(null); };
+      img.src = src;
+    });
+  }
+
+  // ---------- Render Dark-Gold Vault Summary Table JPEG (with Item Icons) for Discord ----------
+  async function buildVaultTableBase64(extraNewItem) {
     const stacked = computeStackedShopItems(extraNewItem ? [extraNewItem] : null);
     if (!stacked.length) return "";
 
     stacked.sort((a, b) => (b.remainingQty > 0 ? 1 : 0) - (a.remainingQty > 0 ? 1 : 0) || b.remainingQty - a.remainingQty);
 
+    // โหลดภาพไอคอนของแต่ละไอเทมพร้อมกัน (รองรับ CORS + fallback ปลอดภัย)
+    const iconUrls = stacked.map((item) => {
+      const resolved = item.ProofURL || findCatalogIcon(item.ItemName);
+      return resolved ? toDisplayImageUrl(resolved) : "assets/vault-reliquary.jpg";
+    });
+    const loadedIcons = await Promise.all(iconUrls.map((u) => loadCanvasImage(u)));
+
     const scale = 1.5;
-    const width = 1040;
+    const width = 1080;
     const padX = 32;
     const headerH = 92;
     const thH = 42;
-    const rowH = 40;
+    const rowH = 50;
     const footerH = 54;
     const height = headerH + thH + stacked.length * rowH + footerH;
 
@@ -1384,13 +1403,13 @@
     const tableW = width - padX * 2;
     const cols = [
       { label: "#", w: 46, align: "center" },
-      { label: "ชื่อไอเทม", w: 250, align: "left" },
+      { label: "ไอเทม", w: 290, align: "left" },
       { label: "หมวดหมู่", w: 115, align: "center" },
       { label: "คงเหลือ", w: 92, align: "right" },
       { label: "ขายแล้ว", w: 92, align: "right" },
       { label: "ราคารับซื้อ", w: 138, align: "right" },
       { label: "ราคาขาย", w: 138, align: "right" },
-      { label: "สถานะ", w: tableW - 871, align: "center" }
+      { label: "สถานะ", w: tableW - 911, align: "center" }
     ];
 
     let y = headerH;
@@ -1407,7 +1426,7 @@
     let cx = padX;
     cols.forEach((col) => {
       ctx.textAlign = col.align;
-      const tx = col.align === "left" ? cx + 12 : (col.align === "right" ? cx + col.w - 12 : cx + col.w / 2);
+      const tx = col.align === "left" ? cx + 14 : (col.align === "right" ? cx + col.w - 12 : cx + col.w / 2);
       ctx.fillText(col.label, tx, y + 26);
       cx += col.w;
     });
@@ -1436,20 +1455,52 @@
 
       let x = padX;
       cols.forEach((col, i) => {
+        if (i === 1) {
+          // วาดกรอบสล็อตไอคอน 36x36px หน้าชื่อไอเทม
+          const iconX = x + 10;
+          const iconY = y + 7;
+          const iconSize = 36;
+          ctx.fillStyle = "#090e1a";
+          ctx.fillRect(iconX, iconY, iconSize, iconSize);
+          ctx.strokeStyle = "rgba(245, 185, 66, 0.4)";
+          ctx.lineWidth = 1;
+          ctx.strokeRect(iconX, iconY, iconSize, iconSize);
+
+          const iconImg = loadedIcons[idx];
+          if (iconImg) {
+            try {
+              const pad = 3;
+              const maxS = iconSize - pad * 2;
+              const ratio = Math.min(maxS / iconImg.width, maxS / iconImg.height);
+              const dw = iconImg.width * ratio;
+              const dh = iconImg.height * ratio;
+              ctx.drawImage(iconImg, iconX + (iconSize - dw) / 2, iconY + (iconSize - dh) / 2, dw, dh);
+            } catch (_) {
+              // ข้ามหากติดข้อจำกัดของภาพบางโดเมน
+            }
+          }
+
+          ctx.textAlign = "left";
+          ctx.fillStyle = "#ffffff";
+          ctx.font = "600 14.5px Prompt, sans-serif";
+          ctx.fillText(vals[i], iconX + iconSize + 12, y + 30);
+          x += col.w;
+          return;
+        }
+
         ctx.textAlign = col.align;
         const tx = col.align === "left" ? x + 12 : (col.align === "right" ? x + col.w - 12 : x + col.w / 2);
-        if (i === 1) { ctx.fillStyle = "#ffffff"; ctx.font = "600 14px Prompt, sans-serif"; }
-        else if (i === 3) { ctx.fillStyle = "#4ade80"; ctx.font = "600 14px Prompt, sans-serif"; }
-        else if (i === 4) { ctx.fillStyle = "#7dd3fc"; ctx.font = "500 14px Prompt, sans-serif"; }
-        else if (i === 6) { ctx.fillStyle = "#fde68a"; ctx.font = "600 14px Prompt, sans-serif"; }
+        if (i === 3) { ctx.fillStyle = "#4ade80"; ctx.font = "600 14.5px Prompt, sans-serif"; }
+        else if (i === 4) { ctx.fillStyle = "#7dd3fc"; ctx.font = "500 14.5px Prompt, sans-serif"; }
+        else if (i === 6) { ctx.fillStyle = "#fde68a"; ctx.font = "600 14.5px Prompt, sans-serif"; }
         else if (i === 7) {
           ctx.fillStyle = item.displayStatus === "พร้อมขาย" ? "#4ade80" : (item.displayStatus === "หมดชั่วคราว" ? "#fb7185" : "#fcd34d");
-          ctx.font = "600 13px Prompt, sans-serif";
+          ctx.font = "600 13.5px Prompt, sans-serif";
         } else {
           ctx.fillStyle = "#cbd5e1";
           ctx.font = "400 13.5px Prompt, sans-serif";
         }
-        ctx.fillText(vals[i], tx, y + 25);
+        ctx.fillText(vals[i], tx, y + 30);
         x += col.w;
       });
       y += rowH;
@@ -1460,7 +1511,11 @@
     ctx.textAlign = "center";
     ctx.fillText("Oriental Guild Vault • 12 Tails Online (Server Tailsx)", width / 2, height - 22);
 
-    return canvas.toDataURL("image/jpeg", 0.90);
+    try {
+      return canvas.toDataURL("image/jpeg", 0.90);
+    } catch (_) {
+      return "";
+    }
   }
 
   async function sendVaultTableNow() {
@@ -1470,15 +1525,18 @@
       alert("ยังไม่ได้ตั้งค่า appsScriptUrl ใน config.js");
       return;
     }
-    const vaultTableBase64 = buildVaultTableBase64(null);
+    const orig = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = "กำลังสร้างตาราง...";
+    const vaultTableBase64 = await buildVaultTableBase64(null);
     if (!vaultTableBase64) {
       alert("ยังไม่มีรายการไอเทมในคลัง");
+      btn.disabled = false;
+      btn.textContent = orig;
       return;
     }
 
-    const orig = btn.textContent;
-    btn.disabled = true;
-    btn.textContent = "กำลังส่งตาราง...";
+    btn.textContent = "กำลังส่งเข้า Discord...";
     try {
       const res = await fetch(scriptUrl, {
         method: "POST",
@@ -1562,7 +1620,7 @@
         sendDiscord,
         proofUrl: itemProofBase64 ? "" : itemExistingProofUrl,
         proofBase64: itemProofBase64,
-        vaultTableBase64: sendDiscord ? buildVaultTableBase64(previewNewRow) : ""
+        vaultTableBase64: sendDiscord ? await buildVaultTableBase64(previewNewRow) : ""
       };
 
       const res = await fetch(scriptUrl, {
