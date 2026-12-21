@@ -807,7 +807,7 @@
     $("txForm").reset();
     $("txTypeInput").value = "รายรับ";
     $("txRecorderInput").value = localStorage.getItem("oriental_recorder_name") || CFG.treasurerName || "เหรัญญิกกิลด์";
-    document.querySelectorAll(".tx-pill").forEach((p) => p.classList.toggle("active", p.dataset.txType === "รายรับ"));
+    document.querySelectorAll("#txModal .tx-pill").forEach((p) => p.classList.toggle("active", p.dataset.txType === "รายรับ"));
     clearTxProof();
     const st = $("txFormStatus");
     if (st) { st.textContent = ""; st.className = "gxp-discord-status"; }
@@ -1121,11 +1121,11 @@
         if (e.target === $("txModal")) closeTxModal();
       });
     }
-    document.querySelectorAll(".tx-pill").forEach((pill) => {
+    document.querySelectorAll("#txModal .tx-pill").forEach((pill) => {
       pill.addEventListener("click", () => {
         const type = pill.dataset.txType;
         $("txTypeInput").value = type;
-        document.querySelectorAll(".tx-pill").forEach((p) => p.classList.toggle("active", p === pill));
+        document.querySelectorAll("#txModal .tx-pill").forEach((p) => p.classList.toggle("active", p === pill));
         // ปรับหมวดหมู่แนะนำตามประเภทที่เลือก
         const catMap = { "รายรับ": "ยอดยกมา", "บริจาค": "บริจาคทั่วไป", "ค่าบำรุง": "ค่าบำรุงรายเดือน", "รายจ่าย": "กิจกรรมกิลด์" };
         if (catMap[type]) $("txCategoryInput").value = catMap[type];
