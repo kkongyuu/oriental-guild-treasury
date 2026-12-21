@@ -236,6 +236,7 @@ function buildVaultSummaryEmbed(ss) {
 
   const totalRem = list.reduce((s, a) => s + a.remaining, 0);
   const totalSold = list.reduce((s, a) => s + a.sold, 0);
+  const currentBalance = computeCurrentBalance(ss);
 
   const lines = list.slice(0, 25).map((a, idx) => {
     const pricePart = (a.buyPrice > 0 || a.sellPrice > 0)
@@ -247,7 +248,8 @@ function buildVaultSummaryEmbed(ss) {
   return {
     author: baseAuthor(),
     title: `✦ ตารางสรุปคลังไอเทมกิลด์ ${CONFIG.GUILD_NAME} (${list.length} รายการ)`,
-    description: (lines.length ? lines.join("\n") : "ยังไม่มีรายการไอเทมในคลัง") +
+    description: `\`\`\`fix\nเงินสะสมกองกลาง: ${formatNum(currentBalance)} ${CONFIG.CURRENCY}\n\`\`\`` +
+      (lines.length ? lines.join("\n") : "ยังไม่มีรายการไอเทมในคลัง") +
       `\n──────────────────────────\nคงเหลือรวม **${formatNum(totalRem)}** ชิ้น  •  ขายแล้วรวม **${formatNum(totalSold)}** ชิ้น`,
     color: 0xf5b942,
     thumbnail: { url: ASSETS.RABBIT_MERCHANT },
@@ -329,6 +331,7 @@ function buildVaultSummaryEmbed(ss) {
 
   const totalRem = list.reduce((s, a) => s + a.remaining, 0);
   const totalSold = list.reduce((s, a) => s + a.sold, 0);
+  const currentBalance = computeCurrentBalance(ss);
 
   const lines = list.slice(0, 25).map((a, idx) => {
     const pricePart = (a.buyPrice > 0 || a.sellPrice > 0)
@@ -340,7 +343,8 @@ function buildVaultSummaryEmbed(ss) {
   return {
     author: baseAuthor(),
     title: `✦ ตารางสรุปคลังไอเทมกิลด์ ${CONFIG.GUILD_NAME} (${list.length} รายการ)`,
-    description: (lines.length ? lines.join("\n") : "ยังไม่มีรายการไอเทมในคลัง") +
+    description: `\`\`\`fix\nเงินสะสมกองกลาง: ${formatNum(currentBalance)} ${CONFIG.CURRENCY}\n\`\`\`` +
+      (lines.length ? lines.join("\n") : "ยังไม่มีรายการไอเทมในคลัง") +
       `\n──────────────────────────\nคงเหลือรวม **${formatNum(totalRem)}** ชิ้น  •  ขายแล้วรวม **${formatNum(totalSold)}** ชิ้น`,
     color: 0xf5b942,
     thumbnail: { url: ASSETS.RABBIT_MERCHANT },

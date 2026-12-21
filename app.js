@@ -678,10 +678,11 @@
     const totalItemQty = state.items.reduce((sum, i) => sum + i.Quantity, 0);
 
     const balanceText = formatMoney(balance);
+    const stackedCount = computeStackedShopItems().length;
     $("kpiBalance").textContent = balanceText;
     $("kpiBalanceSub").textContent = `ล่าสุด: ${latestDate}`;
     if ($("heroBalance")) $("heroBalance").textContent = balanceText;
-    if ($("heroBalanceSub")) $("heroBalanceSub").textContent = `ล่าสุด: ${latestDate}`;
+    if ($("heroBalanceSub")) $("heroBalanceSub").textContent = `ตลาดกิลด์ ${stackedCount} รายการ • อัปเดต ${latestDate}`;
 
     $("kpiIncome").textContent = formatMoney(totalIncome);
     $("kpiIncomeSub").textContent = `${incomeCount} รายการ`;
@@ -1391,6 +1392,7 @@
 
     const totalRem = stacked.reduce((s, i) => s + i.remainingQty, 0);
     const totalSold = stacked.reduce((s, i) => s + i.soldQty, 0);
+    const currentBalance = state.transactions.reduce((s, tx) => s + tx.SignedAmount, 0);
 
     // หัวเรื่อง
     ctx.fillStyle = "#fde68a";
@@ -1403,9 +1405,12 @@
     ctx.fillText(`ทั้งหมด ${stacked.length} รายการ  •  คงเหลือรวม ${totalRem.toLocaleString("th-TH")} ชิ้น  •  ขายแล้วรวม ${totalSold.toLocaleString("th-TH")} ชิ้น`, padX, 74);
 
     ctx.textAlign = "right";
-    ctx.fillStyle = "#f5b942";
-    ctx.font = "500 13px Prompt, sans-serif";
-    ctx.fillText(`อัปเดต ${new Date().toLocaleDateString("th-TH")}`, width - padX, 50);
+    ctx.fillStyle = "#4ade80";
+    ctx.font = "700 19px Prompt, sans-serif";
+    ctx.fillText(`เงินสะสมกองกลาง: ${formatMoney(currentBalance)}`, width - padX, 48);
+    ctx.fillStyle = "#9aa9c4";
+    ctx.font = "400 13px Prompt, sans-serif";
+    ctx.fillText(`อัปเดต ${new Date().toLocaleDateString("th-TH")}`, width - padX, 72);
 
     const tableW = width - padX * 2;
     const cols = [
