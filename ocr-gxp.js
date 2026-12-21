@@ -220,8 +220,19 @@
         .sort((a, b) => a.x0 - b.x0);
       const totalGxp = extractGxpNumber(totalWords);
 
+      // ตรวจจับอาชีพ 12 หางในคอลัมน์กลาง (30%-48%) เพื่อแสดงไอคอนเผ่า
+      const classWord = band.find((w) => {
+        const xr = w.xMid / imgW;
+        const lower = w.text.toLowerCase().replace(/[^a-z]/g, "");
+        return xr >= 0.30 && xr <= 0.48 && CLASS_NAMES.includes(lower);
+      });
+      const detectedClass = classWord
+        ? classWord.text.replace(/[^a-zA-Z]/g, "").replace(/^./, (c) => c.toUpperCase()).toLowerCase().replace(/^./, (c) => c.toUpperCase())
+        : "";
+
       parsed.push({
         name: fullName,
+        className: detectedClass,
         key: normalizeKey(lowerId || upperName),
         weeklyGxp,
         totalGxp
@@ -298,6 +309,7 @@
             mergedMap.set(item.key, {
               id: `r_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
               name: item.name,
+              className: item.className || "",
               weeklyGxp: item.weeklyGxp,
               totalGxp: item.totalGxp,
               manualGxp: null
@@ -305,6 +317,7 @@
           } else {
             // ถ้าซ้ำกันจากภาพที่เลื่อนทับซ้อน ให้เก็บค่าที่สมบูรณ์กว่า
             if (item.name.length > existing.name.length) existing.name = item.name;
+            if (!existing.className && item.className) existing.className = item.className;
             if (item.weeklyGxp > existing.weeklyGxp) existing.weeklyGxp = item.weeklyGxp;
             if (item.totalGxp > existing.totalGxp) existing.totalGxp = item.totalGxp;
           }
@@ -354,7 +367,10 @@
           <tr class="${calc.isLow ? "gxp-row-warn" : ""}" data-row-id="${row.id}">
             <td class="text-center num"><strong>${idx + 1}.</strong></td>
             <td>
-              <input type="text" class="gxp-inline-input" data-field="name" value="${escapeHtml(row.name)}" />
+              <div class="ocr-member-cell">
+                ${row.className ? `<img src="assets/classes/${escapeHtml(row.className)}.png" alt="${escapeHtml(row.className)}" title="${escapeHtml(row.className)}" class="ocr-class-icon" />` : ""}
+                <input type="text" class="gxp-inline-input" data-field="name" value="${escapeHtml(row.name)}" />
+              </div>
             </td>
             <td>
               <input type="number" class="gxp-inline-input gxp-inline-num" data-field="gxp" value="${gxp}" min="0" />

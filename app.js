@@ -53,6 +53,7 @@
   let categoryChartInstance = null;
   let txProofBase64 = "";
   let itemProofBase64 = "";
+  let itemExistingProofUrl = "";
 
   const $ = (id) => document.getElementById(id);
 
@@ -110,7 +111,8 @@
 
   function getStatusBadgeClass(status) {
     const s = String(status || "").trim();
-    if (s === "พร้อมใช้" || s === "จ่ายแล้ว") return "badge-ready";
+    if (s === "พร้อมใช้" || s === "พร้อมขาย" || s === "จ่ายแล้ว") return "badge-ready";
+    if (s === "ขายแล้ว") return "badge-dues";
     if (s === "ยืมอยู่" || s === "ค้างบางส่วน") return "badge-borrowed";
     if (s === "จองแล้ว") return "badge-reserved";
     return "badge-unpaid";
@@ -410,39 +412,121 @@
       ].filter((m) => m && m !== "-"))].sort();
       memberDl.innerHTML = members.map((m) => `<option value="${escapeHtml(m)}"></option>`).join("");
     }
+
+    // เติมรายชื่อไอเทมที่มีอยู่แล้วเข้า datalist เพื่อให้ Stack ชื่อตรงกันได้ง่าย
+    const itemDl = $("itemNameDatalist");
+    if (itemDl) {
+      const names = [...new Set(state.items.map((i) => i.ItemName).filter((n) => n && n !== "-"))].sort();
+      itemDl.innerHTML = names.map((n) => `<option value="${escapeHtml(n)}"></option>`).join("");
+    }
   }
 
-  // ---------- Public Shopping Mall ----------
+  // ---------- Public Shopping Mall (Stacked Inventory from Items Log) ----------
+  function computeStackedShopItems() {
+    const map = new Map();
+
+    state.items.forEach((row) => {
+      const displayName = String(row.ItemName || "").trim();
+      if (!displayName || displayName === "-") return;
+      const key = displayName.toLowerCase().replace(/\s+/g, " ");
+
+      if (!map.has(key)) {
+        map.set(key, {
+          ItemName: displayName,
+          ItemID: row.ItemID,
+          Category: row.Category || "อื่นๆ",
+          BuyPrice: 0,
+          SellPrice: 0,
+          ProofURL: "",
+          Note: "",
+          UpdatedDate: "",
+          receivedQty: 0,
+          soldQty: 0,
+          borrowedQty: 0,
+          reservedQty: 0,
+          logCount: 0
+        });
+      }
+
+      const agg = map.get(key);
+      const qty = Math.abs(row.Quantity || 0);
+      const st = String(row.Status || "พร้อมใช้").trim();
+
+      if (st === "ขายแล้ว" || st === "ขายออก") {
+        agg.soldQty += qty;
+      } else if (st === "ยืมอยู่") {
+        agg.borrowedQty += qty;
+      } else if (st === "จองแล้ว") {
+        agg.reservedQty += qty;
+      } else {
+        // พร้อมใช้ / รับเข้า
+        agg.receivedQty += qty;
+      }
+
+      agg.logCount += 1;
+      agg.ItemID = row.ItemID || agg.ItemID;
+      if (row.Category) agg.Category = row.Category;
+      if (row.BuyPrice > 0) agg.BuyPrice = row.BuyPrice;
+      if (row.SellPrice > 0) agg.SellPrice = row.SellPrice;
+      if (row.ProofURL) agg.ProofURL = row.ProofURL;
+      if (row.Note) agg.Note = row.Note;
+      if (row.UpdatedDate && row.UpdatedDate !== "-") agg.UpdatedDate = row.UpdatedDate;
+    });
+
+    return [...map.values()].map((agg) => {
+      const remainingQty = Math.max(0, agg.receivedQty - agg.soldQty - agg.borrowedQty - agg.reservedQty);
+      let displayStatus = "หมดชั่วคราว";
+      if (remainingQty > 0) displayStatus = "พร้อมขาย";
+      else if (agg.reservedQty > 0) displayStatus = "จองแล้ว";
+      else if (agg.borrowedQty > 0) displayStatus = "ยืมอยู่";
+
+      return Object.assign({}, agg, { remainingQty, displayStatus });
+    });
+  }
+
   function renderShop() {
     const grid = $("shopGrid");
     if (!grid) return;
 
-    const readyCount = state.items.filter((i) => i.Status === "พร้อมใช้").length;
-    if ($("shopHeroCount")) $("shopHeroCount").textContent = `${state.items.length} รายการ`;
-    if ($("shopReadyCount")) $("shopReadyCount").textContent = readyCount;
-    if ($("shopTotalCount")) $("shopTotalCount").textContent = state.items.length;
+    const stacked = computeStackedShopItems();
+    const readyItems = stacked.filter((i) => i.remainingQty > 0);
+    const totalRemaining = stacked.reduce((s, i) => s + i.remainingQty, 0);
+    const totalSold = stacked.reduce((s, i) => s + i.soldQty, 0);
+
+    if ($("shopHeroCount")) $("shopHeroCount").textContent = `${stacked.length} สินค้า`;
+    if ($("shopHeroSub")) $("shopHeroSub").textContent = `คงเหลือรวม ${totalRemaining.toLocaleString("th-TH")} ชิ้น • ขายแล้ว ${totalSold.toLocaleString("th-TH")} ชิ้น`;
+    if ($("shopReadyCount")) $("shopReadyCount").textContent = readyItems.length;
+    if ($("shopRemainingTotal")) $("shopRemainingTotal").textContent = totalRemaining.toLocaleString("th-TH");
+    if ($("shopSoldTotal")) $("shopSoldTotal").textContent = totalSold.toLocaleString("th-TH");
 
     const q = (($("shopSearch") && $("shopSearch").value) || "").trim().toLowerCase();
     const cat = ($("shopCategoryFilter") && $("shopCategoryFilter").value) || "";
     const status = ($("shopStatusFilter") && $("shopStatusFilter").value) || "";
     const sortBy = ($("shopSortFilter") && $("shopSortFilter").value) || "default";
 
-    let filtered = state.items.filter((item) => {
+    let filtered = stacked.filter((item) => {
       if (cat && item.Category !== cat) return false;
-      if (status && item.Status !== status) return false;
+      if (status && item.displayStatus !== status) return false;
       if (q) {
-        const hay = `${item.ItemID} ${item.ItemName} ${item.Category} ${item.Note} ${item.Status}`.toLowerCase();
+        const hay = `${item.ItemName} ${item.Category} ${item.Note} ${item.displayStatus}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
     });
 
-    if (sortBy === "sell_desc") {
+    if (sortBy === "sold_desc") {
+      filtered = [...filtered].sort((a, b) => b.soldQty - a.soldQty);
+    } else if (sortBy === "stock_desc") {
+      filtered = [...filtered].sort((a, b) => b.remainingQty - a.remainingQty);
+    } else if (sortBy === "sell_desc") {
       filtered = [...filtered].sort((a, b) => b.SellPrice - a.SellPrice);
     } else if (sortBy === "sell_asc") {
       filtered = [...filtered].sort((a, b) => (a.SellPrice || Infinity) - (b.SellPrice || Infinity));
     } else if (sortBy === "buy_desc") {
       filtered = [...filtered].sort((a, b) => b.BuyPrice - a.BuyPrice);
+    } else {
+      // default: มีของคงเหลือขึ้นก่อน
+      filtered = [...filtered].sort((a, b) => (b.remainingQty > 0 ? 1 : 0) - (a.remainingQty > 0 ? 1 : 0) || b.remainingQty - a.remainingQty);
     }
 
     if (!filtered.length) {
@@ -453,24 +537,29 @@
     grid.innerHTML = filtered.map((item) => {
       const hasProof = Boolean(item.ProofURL);
       const imgSrc = hasProof ? toDisplayImageUrl(item.ProofURL) : "assets/vault-reliquary.jpg";
-      const statusLabel = item.Status === "พร้อมใช้" ? "พร้อมขาย" : item.Status;
       const buyText = item.BuyPrice > 0 ? formatMoney(item.BuyPrice) : "สอบถาม";
       const sellText = item.SellPrice > 0 ? formatMoney(item.SellPrice) : "สอบถาม";
+
+      const extraMeta = [];
+      if (item.reservedQty > 0) extraMeta.push(`จอง <strong>${item.reservedQty.toLocaleString("th-TH")}</strong>`);
+      if (item.borrowedQty > 0) extraMeta.push(`ยืม <strong>${item.borrowedQty.toLocaleString("th-TH")}</strong>`);
 
       return `
         <article class="shop-card">
           <div class="shop-card-media ${hasProof ? "is-clickable btn-proof" : ""}"
-            ${hasProof ? `data-proof-url="${escapeHtml(item.ProofURL)}" data-proof-title="${escapeHtml(item.ItemName)}" data-proof-meta="คงเหลือ ${item.Quantity} • รับซื้อ ${escapeHtml(buyText)} • ขาย ${escapeHtml(sellText)}"` : ""}>
+            ${hasProof ? `data-proof-url="${escapeHtml(item.ProofURL)}" data-proof-title="${escapeHtml(item.ItemName)}" data-proof-meta="คงเหลือ ${item.remainingQty} • ขายแล้ว ${item.soldQty} • รับซื้อ ${escapeHtml(buyText)} • ขาย ${escapeHtml(sellText)}"` : ""}>
             <img src="${escapeHtml(imgSrc)}" alt="${escapeHtml(item.ItemName)}" loading="lazy" onerror="this.src='assets/vault-reliquary.jpg'" />
             <div class="shop-card-badges">
               <span class="shop-cat-tag">${escapeHtml(item.Category)}</span>
-              <span class="badge ${getStatusBadgeClass(item.Status)}">${escapeHtml(statusLabel)}</span>
+              <span class="badge ${getStatusBadgeClass(item.displayStatus)}">${escapeHtml(item.displayStatus)}</span>
             </div>
-            <span class="shop-stock-pill">คงเหลือ ${item.Quantity.toLocaleString("th-TH")}</span>
+            <span class="shop-sold-pill">ขายแล้ว ${item.soldQty.toLocaleString("th-TH")}</span>
+            <span class="shop-stock-pill">คงเหลือ ${item.remainingQty.toLocaleString("th-TH")}</span>
           </div>
           <div class="shop-card-body">
             <h3 class="shop-item-title">${escapeHtml(item.ItemName)}</h3>
-            <p class="shop-item-note">${escapeHtml(item.Note || `รหัส ${item.ItemID}`)}</p>
+            <p class="shop-item-note">${escapeHtml(item.Note || `อัปเดต ${item.UpdatedDate || "-"}`)}</p>
+            ${extraMeta.length ? `<div class="shop-stock-meta">${extraMeta.join(" • ")}</div>` : ""}
             <div class="shop-price-grid">
               <div class="shop-price-box buy-box">
                 <span class="shop-price-label">ราคารับซื้อ</span>
@@ -1119,12 +1208,56 @@
 
   function clearItemProof() {
     itemProofBase64 = "";
+    itemExistingProofUrl = "";
     const fileInput = $("itemProofFile");
     if (fileInput) fileInput.value = "";
     const wrap = $("itemProofPreviewWrap");
     if (wrap) wrap.style.display = "none";
     const img = $("itemProofPreviewImg");
     if (img) img.src = "";
+  }
+
+  function renderItemPickerDropdown(query) {
+    const dd = $("itemPickerDropdown");
+    if (!dd) return;
+
+    const stacked = computeStackedShopItems();
+    const q = String(query || "").trim().toLowerCase();
+    const matches = q
+      ? stacked.filter((i) => `${i.ItemName} ${i.Category}`.toLowerCase().includes(q))
+      : stacked;
+
+    if (!matches.length) {
+      dd.innerHTML = `<div class="item-picker-empty">${q ? `ไม่พบ "${escapeHtml(q)}" — พิมพ์ต่อเพื่อสร้างไอเทมใหม่ได้เลย` : "ยังไม่มีรายการไอเทมในระบบ"}</div>`;
+      dd.style.display = "block";
+      return;
+    }
+
+    dd.innerHTML = matches.slice(0, 20).map((item) => {
+      const thumb = item.ProofURL ? toDisplayImageUrl(item.ProofURL) : "assets/vault-reliquary.jpg";
+      const buyTxt = item.BuyPrice > 0 ? formatMoney(item.BuyPrice) : "-";
+      const sellTxt = item.SellPrice > 0 ? formatMoney(item.SellPrice) : "-";
+      return `
+        <div class="item-picker-option"
+          data-pick-name="${escapeHtml(item.ItemName)}"
+          data-pick-cat="${escapeHtml(item.Category)}"
+          data-pick-buy="${item.BuyPrice || ""}"
+          data-pick-sell="${item.SellPrice || ""}"
+          data-pick-proof="${escapeHtml(item.ProofURL || "")}">
+          <img src="${escapeHtml(thumb)}" alt="" class="item-picker-thumb" onerror="this.src='assets/vault-reliquary.jpg'" />
+          <div class="item-picker-info">
+            <div class="item-picker-name">${escapeHtml(item.ItemName)}</div>
+            <div class="item-picker-meta">${escapeHtml(item.Category)} • คงเหลือ ${item.remainingQty} • รับซื้อ ${escapeHtml(buyTxt)} / ขาย ${escapeHtml(sellTxt)}</div>
+          </div>
+        </div>
+      `;
+    }).join("");
+    dd.style.display = "block";
+  }
+
+  function hideItemPickerDropdown() {
+    const dd = $("itemPickerDropdown");
+    if (dd) dd.style.display = "none";
   }
 
   async function handleItemProofFile(file) {
@@ -1184,6 +1317,7 @@
         status,
         note,
         sendDiscord,
+        proofUrl: itemProofBase64 ? "" : itemExistingProofUrl,
         proofBase64: itemProofBase64
       };
 
@@ -1325,6 +1459,31 @@
     }
     if ($("btnRemoveItemProof")) $("btnRemoveItemProof").addEventListener("click", clearItemProof);
     if ($("itemForm")) $("itemForm").addEventListener("submit", submitQuickItem);
+
+    // Searchable Item Picker Dropdown (เลือกไอเทมเดิม -> เติมหมวดหมู่/ราคา/รูปอัตโนมัติ)
+    const itemNameInput = $("itemNameInput");
+    const itemPickerDd = $("itemPickerDropdown");
+    if (itemNameInput && itemPickerDd) {
+      itemNameInput.addEventListener("focus", () => renderItemPickerDropdown(itemNameInput.value));
+      itemNameInput.addEventListener("input", () => renderItemPickerDropdown(itemNameInput.value));
+      itemPickerDd.addEventListener("mousedown", (e) => {
+        const opt = e.target.closest(".item-picker-option");
+        if (!opt) return;
+        e.preventDefault();
+        itemNameInput.value = opt.dataset.pickName || "";
+        if (opt.dataset.pickCat) $("itemCategoryInput").value = opt.dataset.pickCat;
+        if (opt.dataset.pickBuy) $("itemBuyPriceInput").value = opt.dataset.pickBuy;
+        if (opt.dataset.pickSell) $("itemSellPriceInput").value = opt.dataset.pickSell;
+        if (opt.dataset.pickProof && !itemProofBase64) {
+          itemExistingProofUrl = opt.dataset.pickProof;
+          $("itemProofPreviewImg").src = toDisplayImageUrl(itemExistingProofUrl);
+          $("itemProofPreviewWrap").style.display = "flex";
+        }
+        hideItemPickerDropdown();
+        $("itemQtyInput").focus();
+      });
+      itemNameInput.addEventListener("blur", () => setTimeout(hideItemPickerDropdown, 140));
+    }
 
     // รองรับกด Ctrl+V วางรูปหลักฐานเมื่อเปิด Modal บันทึกรายการหรือไอเทมอยู่
     document.addEventListener("paste", (e) => {

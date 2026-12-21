@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=20261221-4" />
+  <link rel="stylesheet" href="styles.css?v=20261221-7" />
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 </head>
@@ -120,8 +120,9 @@
               <span class="card-hint">ราคารับซื้อ-ราคาขายไอเทมกลางของกิลด์ Oriental (อัปเดตเรียลไทม์)</span>
             </div>
             <div class="shop-quick-stats">
-              <span class="vault-chip chip-ready">พร้อมซื้อ-ขาย <strong id="shopReadyCount">0</strong></span>
-              <span class="vault-chip">ทั้งหมด <strong id="shopTotalCount">0</strong> รายการ</span>
+              <span class="vault-chip chip-ready">พร้อมขาย <strong id="shopReadyCount">0</strong> รายการ</span>
+              <span class="vault-chip">คงเหลือรวม <strong id="shopRemainingTotal">0</strong> ชิ้น</span>
+              <span class="vault-chip chip-reserved">ขายแล้วรวม <strong id="shopSoldTotal">0</strong> ชิ้น</span>
             </div>
           </div>
 
@@ -132,12 +133,15 @@
             </select>
             <select id="shopStatusFilter" class="select">
               <option value="">สถานะ: ทั้งหมด</option>
-              <option value="พร้อมใช้">พร้อมใช้ / พร้อมขาย</option>
+              <option value="พร้อมขาย">พร้อมขาย (มีของ)</option>
+              <option value="หมดชั่วคราว">หมดชั่วคราว</option>
               <option value="จองแล้ว">จองแล้ว</option>
               <option value="ยืมอยู่">ยืมอยู่</option>
             </select>
             <select id="shopSortFilter" class="select">
-              <option value="default">เรียงตาม: ล่าสุด</option>
+              <option value="default">เรียงตาม: มีของก่อน</option>
+              <option value="sold_desc">ขายดีที่สุด (ขายแล้วมาก → น้อย)</option>
+              <option value="stock_desc">คงเหลือ: มาก → น้อย</option>
               <option value="sell_desc">ราคาขาย: สูง → ต่ำ</option>
               <option value="sell_asc">ราคาขาย: ต่ำ → สูง</option>
               <option value="buy_desc">ราคารับซื้อ: สูง → ต่ำ</option>
@@ -322,7 +326,8 @@
             </select>
             <select id="vaultStatusFilter" class="select">
               <option value="">สถานะ: ทั้งหมด</option>
-              <option value="พร้อมใช้">พร้อมใช้</option>
+              <option value="พร้อมใช้">พร้อมใช้ (รับเข้า)</option>
+              <option value="ขายแล้ว">ขายแล้ว (ขายออก)</option>
               <option value="ยืมอยู่">ยืมอยู่</option>
               <option value="จองแล้ว">จองแล้ว</option>
             </select>
@@ -526,6 +531,20 @@
     </main>
 
     <footer class="footer">
+      <div class="class-medallion-strip" aria-label="12 Tails Classes">
+        <span class="class-medallion" title="Wolf (หมาป่า)"><img src="assets/classes/Wolf.png" alt="Wolf" /></span>
+        <span class="class-medallion" title="Bison (ไบซัน)"><img src="assets/classes/Bison.png" alt="Bison" /></span>
+        <span class="class-medallion" title="Panda (แพนด้า)"><img src="assets/classes/Panda.png" alt="Panda" /></span>
+        <span class="class-medallion" title="Penguin (เพนกวิน)"><img src="assets/classes/Penguin.png" alt="Penguin" /></span>
+        <span class="class-medallion" title="Cat (แมว)"><img src="assets/classes/Cat.png" alt="Cat" /></span>
+        <span class="class-medallion" title="Rabbit (กระต่าย)"><img src="assets/classes/Rabbit.png" alt="Rabbit" /></span>
+        <span class="class-medallion" title="Monkey (ลิง)"><img src="assets/classes/Monkey.png" alt="Monkey" /></span>
+        <span class="class-medallion" title="Sheep (แกะ)"><img src="assets/classes/Sheep.png" alt="Sheep" /></span>
+        <span class="class-medallion" title="Whale (วาฬ)"><img src="assets/classes/Whale.png" alt="Whale" /></span>
+        <span class="class-medallion" title="Bat (ค้างคาว)"><img src="assets/classes/Bat.png" alt="Bat" /></span>
+        <span class="class-medallion" title="Mole (ตุ่น)"><img src="assets/classes/Mole.png" alt="Mole" /></span>
+        <span class="class-medallion" title="Chameleon (กิ้งก่า)"><img src="assets/classes/Chameleon.png" alt="Chameleon" /></span>
+      </div>
       <p>Oriental Guild Treasury • 12 Tails Online (Server Tailsx)</p>
     </footer>
   </div>
@@ -658,17 +677,19 @@
       </div>
       <form id="itemForm" class="tx-form">
         <div class="modal-body tx-modal-body">
-          <div class="tx-type-pills" style="grid-template-columns: repeat(3, 1fr);" role="radiogroup" aria-label="สถานะไอเทม">
-            <button type="button" class="tx-pill item-status-pill active" data-item-status="พร้อมใช้">พร้อมใช้</button>
+          <div class="tx-type-pills" style="grid-template-columns: repeat(4, 1fr);" role="radiogroup" aria-label="สถานะไอเทม">
+            <button type="button" class="tx-pill item-status-pill active" data-item-status="พร้อมใช้">รับเข้า (พร้อมใช้)</button>
+            <button type="button" class="tx-pill item-status-pill pill-expense" data-item-status="ขายแล้ว">ขายออก (ขายแล้ว)</button>
             <button type="button" class="tx-pill item-status-pill" data-item-status="ยืมอยู่">ยืมอยู่</button>
             <button type="button" class="tx-pill item-status-pill" data-item-status="จองแล้ว">จองแล้ว</button>
           </div>
           <input type="hidden" id="itemStatusInput" value="พร้อมใช้" />
 
           <div class="tx-form-grid">
-            <label class="field-group">
-              <span>ชื่อไอเทม *</span>
-              <input type="text" id="itemNameInput" class="input" placeholder="เช่น หินตีบวกขั้นสูง" required />
+            <label class="field-group item-picker-group">
+              <span>ชื่อไอเทม * (พิมพ์ค้นหาหรือเลือกจากรายการ — เติมราคาและรูปเดิมอัตโนมัติ)</span>
+              <input type="text" id="itemNameInput" class="input" placeholder="พิมพ์ค้นหาหรือชื่อไอเทมใหม่..." autocomplete="off" required />
+              <div id="itemPickerDropdown" class="item-picker-dropdown" style="display: none;"></div>
             </label>
 
             <label class="field-group">
@@ -764,8 +785,8 @@
     </div>
   </div>
 
-  <script src="config.js?v=20261221-4"></script>
-  <script src="app.js?v=20261221-4"></script>
-  <script src="ocr-gxp.js?v=20261221-4"></script>
+  <script src="config.js?v=20261221-7"></script>
+  <script src="app.js?v=20261221-7"></script>
+  <script src="ocr-gxp.js?v=20261221-7"></script>
 </body>
 </html>
