@@ -352,10 +352,12 @@
     document.title = `${CFG.guildName || "Oriental"} Guild Treasury | 12 Tails - Server Tailsx`;
 
     const rulesEl = $("auditRulesList");
-    const rules = Array.isArray(CFG.auditRules) && CFG.auditRules.length
-      ? CFG.auditRules
-      : ["บันทึกรายรับ-รายจ่ายทุกครั้งพร้อมหลักฐานภาพในเกม"];
-    rulesEl.innerHTML = rules.map((r) => `<li>${escapeHtml(r)}</li>`).join("");
+    if (rulesEl) {
+      const rules = Array.isArray(CFG.auditRules) && CFG.auditRules.length
+        ? CFG.auditRules
+        : ["บันทึกรายรับ-รายจ่ายทุกครั้งพร้อมหลักฐานภาพในเกม"];
+      rulesEl.innerHTML = rules.map((r) => `<li>${escapeHtml(r)}</li>`).join("");
+    }
   }
 
   function renderAll() {
