@@ -1289,6 +1289,102 @@ body.admin-unlocked .public-only {
   margin-bottom: 20px;
 }
 
+/* ================= NPC SHOPKEEPER DIALOGUE BANNER ================= */
+.npc-shopkeeper-banner {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  padding: 14px 22px 0 18px;
+  margin-bottom: 18px;
+  border-radius: var(--radius);
+  background: linear-gradient(135deg, rgba(24, 34, 62, 0.92) 0%, rgba(45, 22, 46, 0.84) 55%, rgba(16, 24, 43, 0.92) 100%);
+  border: 1px solid var(--border-strong);
+  box-shadow: var(--shadow), inset 0 1px 0 rgba(253, 230, 138, 0.22);
+  overflow: hidden;
+}
+
+.npc-bird-wrap {
+  width: 112px;
+  height: 118px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.npc-bird-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: bottom center;
+  filter: drop-shadow(0 6px 16px rgba(245, 185, 66, 0.32));
+  transition: transform 0.25s ease;
+}
+
+.npc-shopkeeper-banner:hover .npc-bird-img {
+  transform: translateY(-3px) scale(1.04);
+}
+
+.npc-dialogue-box {
+  flex: 1;
+  padding: 12px 18px 16px;
+  margin-bottom: 14px;
+  border-radius: var(--radius-sm);
+  background: rgba(8, 12, 22, 0.62);
+  border: 1px solid rgba(245, 185, 66, 0.28);
+  position: relative;
+}
+
+.npc-speaker-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 6px;
+  flex-wrap: wrap;
+}
+
+.npc-speaker-tag {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #111827;
+  background: linear-gradient(135deg, #fde68a, #f5b942);
+  padding: 2px 10px;
+  border-radius: 999px;
+}
+
+.npc-open-dot {
+  font-size: 0.76rem;
+  color: #86efac;
+  font-weight: 500;
+}
+
+.npc-quote {
+  font-size: 1.05rem;
+  font-weight: 500;
+  color: #fef3c7;
+  line-height: 1.5;
+}
+
+@media (max-width: 640px) {
+  .npc-shopkeeper-banner {
+    flex-direction: column;
+    text-align: center;
+    padding: 14px 16px 16px;
+    gap: 10px;
+  }
+  .npc-bird-wrap {
+    width: 96px;
+    height: 100px;
+  }
+  .npc-dialogue-box {
+    margin-bottom: 0;
+    width: 100%;
+  }
+  .npc-speaker-row {
+    justify-content: center;
+  }
+}
+
 .shop-toolbar-top {
   display: flex;
   align-items: center;
