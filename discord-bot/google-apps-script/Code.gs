@@ -15,7 +15,8 @@ const CONFIG = {
   SHEETS: {
     TRANSACTIONS: "Transactions",
     ITEMS: "Items",
-    DUES: "Dues"
+    DUES: "Dues",
+    GXP_REWARDS: "GXP_Rewards"
   }
 };
 
@@ -407,4 +408,158 @@ function sendWebhook(payload) {
     payload: JSON.stringify(body),
     muteHttpExceptions: true
   });
+}
+
+// ============================================================================
+// 6. WEB APP ENDPOINT (รับข้อมูลจากหน้า OCR บนเว็บ -> บันทึกลงชีต + ส่ง Discord)
+//    วิธีเปิด: Deploy -> New deployment -> Web app -> Execute as: Me -> Access: Anyone
+// ============================================================================
+function doGet() {
+  return ContentService
+    .createTextOutput(JSON.stringify({ ok: true, guild: CONFIG.GUILD_NAME }))
+    .setMimeType(ContentService.MimeType.JSON);
+}
+
+function doPost(e) {
+  try {
+    const raw = (e && e.postData && e.postData.contents) ? e.postData.contents : "{}";
+    const data = JSON.parse(raw);
+
+    if (data.action === "save_gxp_rewards") {
+      const result = handleSaveGxpRewards(data);
+      return ContentService
+        .createTextOutput(JSON.stringify(result))
+        .setMimeType(ContentService.MimeType.JSON);
+    }
+
+    return ContentService
+      .createTextOutput(JSON.stringify({ ok: false, error: "Unknown action" }))
+      .setMimeType(ContentService.MimeType.JSON);
+  } catch (err) {
+    return ContentService
+      .createTextOutput(JSON.stringify({ ok: false, error: String(err && err.message ? err.message : err) }))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+}
+
+function handleSaveGxpRewards(data) {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const rows = Array.isArray(data.rows) ? data.rows : [];
+  if (!rows.length) {
+    throw new Error("ไม่มีข้อมูลรายการ GXP");
+  }
+
+  const now = new Date();
+  const roundDate = Utilities.formatDate(now, "Asia/Bangkok", "yyyy-MM-dd");
+  const savedAt = Utilities.formatDate(now, "Asia/Bangkok", "yyyy-MM-dd HH:mm:ss");
+  const reportTitle = String(data.reportTitle || "ตารางสรุปรางวัล GXP สมาชิก").trim();
+  const totalReward = Number(data.totalReward) || 0;
+  const maxCount = Number(data.maxCount) || 0;
+  const lowCount = Number(data.lowCount) || 0;
+
+  let savedRows = 0;
+
+  // 1. บันทึกรายการทั้งหมดลงแท็บ GXP_Rewards
+  if (data.saveToSheet !== false) {
+    let sheet = ss.getSheetByName(CONFIG.SHEETS.GXP_REWARDS);
+    if (!sheet) {
+      sheet = ss.insertSheet(CONFIG.SHEETS.GXP_REWARDS);
+      sheet.appendRow(["RoundDate", "ReportTitle", "Rank", "Member", "GXP", "Reward", "Condition", "Status", "SavedAt"]);
+    }
+
+    const valuesToAppend = rows.map((r, idx) => [
+      roundDate,
+      reportTitle,
+      idx + 1,
+      String(r.name || "-"),
+      Number(r.gxp) || 0,
+      Number(r.reward) || 0,
+      String(r.condition || "-"),
+      "รอจ่าย",
+      savedAt
+    ]);
+
+    const startRow = sheet.getLastRow() + 1;
+    sheet.getRange(startRow, 1, valuesToAppend.length, 9).setValues(valuesToAppend);
+    savedRows = valuesToAppend.length;
+  }
+
+  // 2. (ตัวเลือกเสริม) บันทึกยอดจ่ายรวมเป็นรายจ่าย 1 บรรทัดในแท็บ Transactions
+  let txId = "";
+  if (data.recordExpense && totalReward > 0) {
+    const txSheet = ss.getSheetByName(CONFIG.SHEETS.TRANSACTIONS);
+    if (txSheet) {
+      txId = generateNextId(txSheet, "TX");
+      txSheet.appendRow([
+        txId,
+        roundDate,
+        "รายจ่าย",
+        "รางวัล GXP",
+        `สมาชิก ${rows.length} คน`,
+        `${reportTitle} (${rows.length} คน)`,
+        totalReward,
+        "",
+        "OCR System",
+        `บันทึกอัตโนมัติจากหน้า OCR (${savedAt})`
+      ]);
+    }
+  }
+
+  // 3. ส่งการ์ด PNG เข้า Discord โดยใช้ Webhook ที่ตั้งค่าไว้ใน Code.gs (ไม่ต้องใส่ Webhook บนหน้าเว็บ)
+  let discordSent = false;
+  if (data.sendDiscord && isWebhookConfigured()) {
+    const fileName = `oriental-gxp-rewards-${roundDate}.png`;
+    const embed = {
+      author: baseAuthor(),
+      title: `✦ ${reportTitle}`,
+      description: `\`\`\`fix\nยอดจ่ายรางวัลรวม: ${formatNum(totalReward)} ${CONFIG.CURRENCY}\n\`\`\`──────────────────────────`,
+      color: 0xf5b942,
+      thumbnail: { url: ASSETS.RABBIT_MERCHANT },
+      fields: [
+        { name: "จำนวนสมาชิก", value: `**${rows.length}** คน`, inline: true },
+        { name: "ผ่านเกณฑ์สูงสุด", value: `**${maxCount}** คน`, inline: true },
+        { name: "ต่ำกว่าเกณฑ์", value: `**${lowCount}** คน`, inline: true }
+      ],
+      footer: baseFooter("Oriental Guild Treasury"),
+      timestamp: now.toISOString()
+    };
+
+    const payloadObj = {
+      username: `${CONFIG.GUILD_NAME} Guild Treasury`,
+      avatar_url: ASSETS.CREST,
+      embeds: [embed]
+    };
+
+    if (data.pngBase64) {
+      const cleanB64 = String(data.pngBase64).replace(/^data:image\/\w+;base64,/, "");
+      const pngBlob = Utilities.newBlob(Utilities.base64Decode(cleanB64), "image/png", fileName);
+      embed.image = { url: `attachment://${fileName}` };
+
+      UrlFetchApp.fetch(CONFIG.DISCORD_WEBHOOK_URL, {
+        method: "post",
+        payload: {
+          payload_json: JSON.stringify(payloadObj),
+          "files[0]": pngBlob
+        },
+        muteHttpExceptions: true
+      });
+    } else {
+      sendWebhook(payloadObj);
+    }
+    discordSent = true;
+  }
+
+  return { ok: true, savedRows, txId, discordSent };
+}
+
+function generateNextId(sheet, prefix) {
+  const lastRow = sheet.getLastRow();
+  if (lastRow < 2) return `${prefix}-001`;
+  const ids = sheet.getRange(2, 1, lastRow - 1, 1).getValues().flat();
+  let maxNum = 0;
+  ids.forEach((id) => {
+    const m = String(id).match(/(\d+)$/);
+    if (m) maxNum = Math.max(maxNum, parseInt(m[1], 10));
+  });
+  return `${prefix}-${String(maxNum + 1).padStart(3, "0")}`;
 }

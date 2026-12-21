@@ -8,6 +8,9 @@ window.GUILD_CONFIG = {
   // ใส่ Google Sheet ID จาก URL: https://docs.google.com/spreadsheets/d/<SHEET_ID>/edit
   googleSheetId: "1mYQFRWi-LGxXNpyEpYk0G6xtnLRSpGUcN1CHT6xvbSE",
 
+  // URL ของ Google Apps Script Web App (ลงท้ายด้วย /exec) สำหรับบันทึกผล OCR ลงชีตและส่ง Discord
+  appsScriptUrl: "https://script.google.com/macros/s/AKfycbzORc3ArCZXNUvC4Z2hI7RNFWJVmlUZsZhrZeK9ZqVOCIEP83cPYo7q-y0JQWkAkCC5/exec",
+
   sheets: {
     transactions: "Transactions",
     items: "Items",

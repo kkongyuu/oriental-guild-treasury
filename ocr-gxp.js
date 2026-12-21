@@ -604,12 +604,11 @@
   async function sendGxpCardToDiscord() {
     const statusEl = $("gxpDiscordStatus");
     const btn = $("btnSendGxpDiscord");
-    const webhookUrl = ($("gxpWebhookInput").value || "").trim();
+    const scriptUrl = ((window.GUILD_CONFIG && window.GUILD_CONFIG.appsScriptUrl) || "").trim();
 
-    if (!webhookUrl || !webhookUrl.startsWith("https://discord.com/api/webhooks/")) {
+    if (!scriptUrl || !scriptUrl.startsWith("https://script.google.com/")) {
       statusEl.className = "gxp-discord-status err";
-      statusEl.textContent = "กรุณาวาง Discord Webhook URL ให้ถูกต้องก่อนส่ง";
-      $("gxpWebhookInput").focus();
+      statusEl.textContent = "ยังไม่ได้ตั้งค่า appsScriptUrl ใน config.js";
       return;
     }
 
@@ -620,52 +619,64 @@
       return;
     }
 
+    const saveToSheet = $("chkSaveSheet").checked;
+    const sendDiscord = $("chkSendDiscord").checked;
+    const recordExpense = $("chkRecordExpense").checked;
+
+    if (!saveToSheet && !sendDiscord && !recordExpense) {
+      statusEl.className = "gxp-discord-status err";
+      statusEl.textContent = "กรุณาเลือกอย่างน้อย 1 ตัวเลือก";
+      return;
+    }
+
     btn.disabled = true;
     statusEl.className = "gxp-discord-status";
-    statusEl.textContent = "กำลังสร้างการ์ดและส่งเข้า Discord...";
+    statusEl.textContent = "กำลังส่งข้อมูลไปยัง Google Sheets & Discord...";
 
     try {
-      const blob = await new Promise((resolve) => built.canvas.toBlob(resolve, "image/png"));
-      const fileName = `oriental-gxp-rewards-${new Date().toISOString().slice(0, 10)}.png`;
-      const assetsBase = "https://kkongyuu.github.io/oriental-guild-treasury/assets/";
+      const sorted = getSortedRows();
+      const rowPayload = sorted.map((row) => {
+        const gxp = getRowGxp(row, built.rules.source);
+        const calc = calcReward(gxp, built.rules);
+        return { name: row.name, gxp, reward: calc.reward, condition: calc.condition };
+      });
 
-      const payload = {
-        username: "Oriental Guild Treasury",
-        avatar_url: `${assetsBase}oriental-crest.jpg`,
-        embeds: [{
-          author: {
-            name: "ORIENTAL GUILD • 12 TAILS (TAILSX)",
-            icon_url: `${assetsBase}oriental-crest.jpg`
-          },
-          title: `✦ ${built.rules.reportTitle}`,
-          description: `\`\`\`fix\nยอดจ่ายรางวัลรวม: ${built.totalReward.toLocaleString("en-US")} ${CURRENCY}\n\`\`\`──────────────────────────`,
-          color: 0xf5b942,
-          thumbnail: { url: `${assetsBase}rabbit-merchant-hd.jpg` },
-          fields: [
-            { name: "จำนวนสมาชิก", value: `**${built.memberCount}** คน`, inline: true },
-            { name: "ผ่านเกณฑ์สูงสุด", value: `**${built.maxCount}** คน`, inline: true },
-            { name: "ต่ำกว่าเกณฑ์", value: `**${built.lowCount}** คน`, inline: true }
-          ],
-          image: { url: `attachment://${fileName}` },
-          footer: {
-            text: "Oriental Guild Treasury • 12 Tails (Server Tailsx)",
-            icon_url: `${assetsBase}oriental-crest.jpg`
-          },
-          timestamp: new Date().toISOString()
-        }]
+      const body = {
+        action: "save_gxp_rewards",
+        reportTitle: built.rules.reportTitle,
+        totalReward: built.totalReward,
+        maxCount: built.maxCount,
+        lowCount: built.lowCount,
+        saveToSheet,
+        sendDiscord,
+        recordExpense,
+        rows: rowPayload,
+        pngBase64: sendDiscord ? built.canvas.toDataURL("image/png") : ""
       };
 
-      const formData = new FormData();
-      formData.append("payload_json", JSON.stringify(payload));
-      formData.append("files[0]", blob, fileName);
+      // ใช้ text/plain เพื่อเลี่ยง CORS Preflight กับ Google Apps Script Web App
+      const res = await fetch(scriptUrl, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify(body),
+        redirect: "follow"
+      });
 
-      const res = await fetch(webhookUrl, { method: "POST", body: formData });
-      if (!res.ok) {
-        throw new Error(`Discord ตอบกลับ HTTP ${res.status}`);
+      const text = await res.text();
+      let json;
+      try { json = JSON.parse(text); } catch (_) { json = { ok: res.ok }; }
+
+      if (!json.ok) {
+        throw new Error(json.error || `HTTP ${res.status}`);
       }
 
+      const doneParts = [];
+      if (json.savedRows) doneParts.push(`บันทึก ${json.savedRows} แถวลง GXP_Rewards`);
+      if (json.txId) doneParts.push(`ลงบัญชีรายจ่าย ${json.txId}`);
+      if (json.discordSent) doneParts.push("ส่งการ์ดเข้า Discord แล้ว");
+
       statusEl.className = "gxp-discord-status ok";
-      statusEl.textContent = "ส่งการ์ดตารางรางวัลเข้า Discord เรียบร้อยแล้ว";
+      statusEl.textContent = doneParts.join(" • ") || "ดำเนินการเรียบร้อยแล้ว";
     } catch (err) {
       console.error(err);
       statusEl.className = "gxp-discord-status err";
@@ -782,15 +793,6 @@
     $("btnExportGxpCsv").addEventListener("click", exportCsv);
     $("btnDownloadGxpPng").addEventListener("click", downloadTablePng);
     $("btnSendGxpDiscord").addEventListener("click", sendGxpCardToDiscord);
-
-    // โหลด/บันทึก Webhook URL เฉพาะในเบราว์เซอร์เครื่องนี้ (ไม่หลุดขึ้น GitHub)
-    const webhookInput = $("gxpWebhookInput");
-    if (webhookInput) {
-      webhookInput.value = localStorage.getItem("oriental_gxp_webhook") || "";
-      webhookInput.addEventListener("input", () => {
-        localStorage.setItem("oriental_gxp_webhook", webhookInput.value.trim());
-      });
-    }
   }
 
   function updateSummaryOnly() {

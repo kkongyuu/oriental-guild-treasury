@@ -430,12 +430,14 @@
               <button id="btnCopyGxpText" class="btn btn-sm btn-secondary">คัดลอกข้อความ</button>
               <button id="btnExportGxpCsv" class="btn btn-sm btn-secondary">ส่งออก CSV</button>
               <button id="btnDownloadGxpPng" class="btn btn-sm btn-secondary">บันทึกรูป PNG</button>
-              <button id="btnSendGxpDiscord" class="btn btn-sm btn-gold">ส่งการ์ดเข้า Discord</button>
+              <button id="btnSendGxpDiscord" class="btn btn-sm btn-gold">บันทึกเข้าชีต & ส่ง Discord</button>
             </div>
           </div>
 
           <div class="gxp-webhook-bar">
-            <input type="password" id="gxpWebhookInput" class="input" placeholder="วาง Discord Webhook URL (บันทึกเฉพาะในเบราว์เซอร์เครื่องนี้ ไม่ขึ้น GitHub)" autocomplete="off" />
+            <label class="gxp-check"><input type="checkbox" id="chkSaveSheet" checked /> บันทึกลงแท็บ GXP_Rewards</label>
+            <label class="gxp-check"><input type="checkbox" id="chkSendDiscord" checked /> ส่งการ์ด PNG เข้า Discord</label>
+            <label class="gxp-check"><input type="checkbox" id="chkRecordExpense" /> หักยอดจ่ายรวมลง Transactions</label>
             <span id="gxpDiscordStatus" class="gxp-discord-status"></span>
           </div>
 
