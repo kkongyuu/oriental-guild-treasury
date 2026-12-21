@@ -2,7 +2,7 @@
   "use strict";
 
   const CFG = window.GUILD_CONFIG || {
-    guildName: "กิลด์ Oriental",
+    guildName: "Oriental",
     guildSubtitle: "12 Tails Online • Server Tailsx",
     treasurerName: "เหรัญญิกกิลด์",
     currencyUnit: "Jill",
@@ -12,50 +12,33 @@
     auditRules: []
   };
 
-  // ข้อมูลตัวอย่าง (ใช้แสดงผลเมื่อยังไม่ได้ใส่ googleSheetId)
   const DEMO_DATA = {
     transactions: [
-      { ID: "TX-001", Date: "2026-11-01", Type: "รายรับ", Category: "ยอดยกมา", Member: "คลังกิลด์", Description: "ยอดเงินกองกลางยกมาเริ่มต้น", Amount: 1200000, ProofURL: "", Recorder: "เหรัญญิก", Note: "ตรวจนับยอดต้นงวดเรียบร้อย" },
-      { ID: "TX-002", Date: "2026-11-12", Type: "บริจาค", Category: "แบ่งของบอส", Member: "หมาป่าสายฟ้า", Description: "แบ่งรายได้ขายของดรอปบอสกิลด์", Amount: 350000, ProofURL: "https://placehold.co/900x520/1e293b/f5b942?text=Trade+Proof+TX-002+%28350%2C000+Jill%29", Recorder: "เหรัญญิก", Note: "แบ่งเข้ากองกลาง 30%" },
-      { ID: "TX-003", Date: "2026-11-20", Type: "รายจ่าย", Category: "กิจกรรมกิลด์", Member: "กวิ้นนักประดิษฐ์", Description: "ซื้อโพชั่นและยาบัฟแจกสมาชิกวอร์", Amount: 150000, ProofURL: "https://placehold.co/900x520/1e293b/f43f5e?text=Expense+Proof+TX-003+%28150%2C000+Jill%29", Recorder: "เหรัญญิก", Note: "อนุมัติโดยหัวหน้ากิลด์" },
-      { ID: "TX-004", Date: "2026-12-03", Type: "บริจาค", Category: "บริจาคทั่วไป", Member: "หมาป่าสายฟ้า", Description: "บริจาคสมทบทุนกิลด์หลังลงดันบอส", Amount: 250000, ProofURL: "https://placehold.co/900x520/1e293b/f5b942?text=Trade+Proof+TX-004+%28250%2C000+Jill%29", Recorder: "เหรัญญิก", Note: "เทรดที่เมืองแสง" },
-      { ID: "TX-005", Date: "2026-12-05", Type: "ค่าบำรุง", Category: "ค่าบำรุงรายเดือน", Member: "แมวเงา", Description: "ค่าบำรุงกิลด์ประจำเดือน ธ.ค.", Amount: 50000, ProofURL: "https://placehold.co/900x520/1e293b/22c55e?text=Guild+Dues+TX-005+%2850%2C000+Jill%29", Recorder: "เหรัญญิก", Note: "จ่ายครบเดือน ธ.ค." },
-      { ID: "TX-006", Date: "2026-12-07", Type: "ค่าบำรุง", Category: "ค่าบำรุงรายเดือน", Member: "แกะน้อยใจดี", Description: "ค่าบำรุงกิลด์ประจำเดือน ธ.ค.", Amount: 50000, ProofURL: "https://placehold.co/900x520/1e293b/22c55e?text=Guild+Dues+TX-006+%2850%2C000+Jill%29", Recorder: "เหรัญญิก", Note: "จ่ายครบเดือน ธ.ค." },
-      { ID: "TX-007", Date: "2026-12-10", Type: "รายจ่าย", Category: "กิจกรรมกิลด์", Member: "กวิ้นนักประดิษฐ์", Description: "ซื้อยาบัฟและโพชั่นแจกสมาชิกก่อนวอร์กิลด์", Amount: 180000, ProofURL: "https://placehold.co/900x520/1e293b/f43f5e?text=Expense+Proof+TX-007+%28180%2C000+Jill%29", Recorder: "เหรัญญิก", Note: "อนุมัติโดยหัวหน้ากิลด์" },
-      { ID: "TX-008", Date: "2026-12-14", Type: "บริจาค", Category: "แบ่งของบอส", Member: "ไบซันเหล็ก", Description: "แบ่งเงินจากการขายของดรอปบอสกิลด์", Amount: 420000, ProofURL: "https://placehold.co/900x520/1e293b/f5b942?text=Boss+Loot+TX-008+%28420%2C000+Jill%29", Recorder: "เหรัญญิก", Note: "แบ่งเข้ากองกลาง 30%" },
-      { ID: "TX-009", Date: "2026-12-18", Type: "รายจ่าย", Category: "อัปเกรดกิลด์", Member: "คลังกิลด์", Description: "ค่าใช้จ่ายอัปเกรดสิทธิ์และสวัสดิการกิลด์", Amount: 300000, ProofURL: "https://placehold.co/900x520/1e293b/f43f5e?text=Guild+Upgrade+TX-009+%28300%2C000+Jill%29", Recorder: "เหรัญญิก", Note: "มีภาพยืนยันในดิสคอร์ด" }
+      { ID: "TX-001", Date: "2026-11-01", Type: "รายรับ", Category: "ยอดยกมา", Member: "คลังกิลด์", Description: "ยอดเงินกองกลางยกมา", Amount: 1200000, ProofURL: "", Recorder: "เหรัญญิก", Note: "" },
+      { ID: "TX-002", Date: "2026-11-12", Type: "บริจาค", Category: "แบ่งของบอส", Member: "หมาป่าสายฟ้า", Description: "แบ่งรายได้ขายของดรอปบอสกิลด์", Amount: 350000, ProofURL: "https://placehold.co/900x520/1e293b/f5b942?text=Proof+TX-002", Recorder: "เหรัญญิก", Note: "30% เข้ากองกลาง" },
+      { ID: "TX-003", Date: "2026-11-20", Type: "รายจ่าย", Category: "กิจกรรมกิลด์", Member: "กวิ้นนักประดิษฐ์", Description: "ซื้อโพชั่นและยาบัฟวอร์กิลด์", Amount: 150000, ProofURL: "https://placehold.co/900x520/1e293b/f43f5e?text=Proof+TX-003", Recorder: "เหรัญญิก", Note: "" },
+      { ID: "TX-004", Date: "2026-12-03", Type: "บริจาค", Category: "บริจาคทั่วไป", Member: "หมาป่าสายฟ้า", Description: "บริจาคสมทบทุนกิลด์", Amount: 250000, ProofURL: "https://placehold.co/900x520/1e293b/f5b942?text=Proof+TX-004", Recorder: "เหรัญญิก", Note: "" },
+      { ID: "TX-005", Date: "2026-12-05", Type: "ค่าบำรุง", Category: "ค่าบำรุงรายเดือน", Member: "แมวเงา", Description: "ค่าบำรุงกิลด์ เดือน ธ.ค.", Amount: 50000, ProofURL: "https://placehold.co/900x520/1e293b/22c55e?text=Proof+TX-005", Recorder: "เหรัญญิก", Note: "" },
+      { ID: "TX-006", Date: "2026-12-07", Type: "ค่าบำรุง", Category: "ค่าบำรุงรายเดือน", Member: "แกะน้อยใจดี", Description: "ค่าบำรุงกิลด์ เดือน ธ.ค.", Amount: 50000, ProofURL: "https://placehold.co/900x520/1e293b/22c55e?text=Proof+TX-006", Recorder: "เหรัญญิก", Note: "" },
+      { ID: "TX-007", Date: "2026-12-10", Type: "รายจ่าย", Category: "กิจกรรมกิลด์", Member: "กวิ้นนักประดิษฐ์", Description: "ซื้อยาบัฟและโพชั่นก่อนวอร์", Amount: 180000, ProofURL: "https://placehold.co/900x520/1e293b/f43f5e?text=Proof+TX-007", Recorder: "เหรัญญิก", Note: "" },
+      { ID: "TX-008", Date: "2026-12-14", Type: "บริจาค", Category: "แบ่งของบอส", Member: "ไบซันเหล็ก", Description: "แบ่งรายได้ขายของดรอปบอสกิลด์", Amount: 420000, ProofURL: "https://placehold.co/900x520/1e293b/f5b942?text=Proof+TX-008", Recorder: "เหรัญญิก", Note: "30% เข้ากองกลาง" },
+      { ID: "TX-009", Date: "2026-12-18", Type: "รายจ่าย", Category: "อัปเกรดกิลด์", Member: "คลังกิลด์", Description: "ค่าอัปเกรดสิทธิ์และสวัสดิการกิลด์", Amount: 300000, ProofURL: "https://placehold.co/900x520/1e293b/f43f5e?text=Proof+TX-009", Recorder: "เหรัญญิก", Note: "" }
     ],
     items: [
-      { ItemID: "IT-001", ItemName: "หินตีบวกขั้นสูง", Category: "วัตถุดิบ", Quantity: 45, Holder: "เหรัญญิก", Status: "พร้อมใช้", UpdatedDate: "2026-12-18", ProofURL: "https://placehold.co/900x520/1e293b/38bdf8?text=Guild+Vault+IT-001", Note: "เก็บไว้แจกตอนกิจกรรมตีบวก" },
-      { ItemID: "IT-002", ItemName: "ยาเพิ่มพลังโจมตีกิลด์วอร์", Category: "ยา/บัฟ", Quantity: 120, Holder: "กวิ้นนักประดิษฐ์", Status: "พร้อมใช้", UpdatedDate: "2026-12-15", ProofURL: "https://placehold.co/900x520/1e293b/38bdf8?text=Guild+Vault+IT-002", Note: "เตรียมไว้สำหรับวอร์วันเสาร์" },
-      { ItemID: "IT-003", ItemName: "ชิ้นส่วนบอสหายาก", Category: "แรร์/บอส", Quantity: 8, Holder: "เหรัญญิก", Status: "จองแล้ว", UpdatedDate: "2026-12-16", ProofURL: "https://placehold.co/900x520/1e293b/38bdf8?text=Guild+Vault+IT-003", Note: "รอครบ 10 ชิ้นเพื่อคราฟต์ของกองกลาง" },
-      { ItemID: "IT-004", ItemName: "แหวนกิลด์ +7", Category: "อุปกรณ์", Quantity: 2, Holder: "ไบซันเหล็ก", Status: "ยืมอยู่", UpdatedDate: "2026-12-17", ProofURL: "", Note: "ยืมใช้ลงดันบอส กำหนดคืน 25 ธ.ค." }
+      { ItemID: "IT-001", ItemName: "หินตีบวกขั้นสูง", Category: "วัตถุดิบ", Quantity: 45, Holder: "เหรัญญิก", Status: "พร้อมใช้", UpdatedDate: "2026-12-18", ProofURL: "https://placehold.co/900x520/1e293b/38bdf8?text=Vault+IT-001", Note: "สำรองกิจกรรมตีบวก" },
+      { ItemID: "IT-002", ItemName: "ยาเพิ่มพลังโจมตีกิลด์วอร์", Category: "ยา/บัฟ", Quantity: 120, Holder: "กวิ้นนักประดิษฐ์", Status: "พร้อมใช้", UpdatedDate: "2026-12-15", ProofURL: "https://placehold.co/900x520/1e293b/38bdf8?text=Vault+IT-002", Note: "สำหรับวอร์วันเสาร์" },
+      { ItemID: "IT-003", ItemName: "ชิ้นส่วนบอสหายาก", Category: "แรร์/บอส", Quantity: 8, Holder: "เหรัญญิก", Status: "จองแล้ว", UpdatedDate: "2026-12-16", ProofURL: "https://placehold.co/900x520/1e293b/38bdf8?text=Vault+IT-003", Note: "รอครบ 10 ชิ้น" },
+      { ItemID: "IT-004", ItemName: "แหวนกิลด์ +7", Category: "อุปกรณ์", Quantity: 2, Holder: "ไบซันเหล็ก", Status: "ยืมอยู่", UpdatedDate: "2026-12-17", ProofURL: "", Note: "กำหนดคืน 25 ธ.ค." }
     ],
     dues: [
-      { Member: "หมาป่าสายฟ้า", Role: "หัวหน้ากิลด์", MonthlyTarget: 50000, PaidThisMonth: 50000, Status: "จ่ายแล้ว", LastPaidDate: "2026-12-03", Note: "บริจาคเพิ่ม 250,000 Jill" },
-      { Member: "ไบซันเหล็ก", Role: "รองหัวหน้า", MonthlyTarget: 50000, PaidThisMonth: 50000, Status: "จ่ายแล้ว", LastPaidDate: "2026-12-14", Note: "แบ่งของบอสเข้าคลัง" },
-      { Member: "แมวเงา", Role: "สมาชิก", MonthlyTarget: 50000, PaidThisMonth: 50000, Status: "จ่ายแล้ว", LastPaidDate: "2026-12-05", Note: "ครบตามกำหนด" },
-      { Member: "แกะน้อยใจดี", Role: "สมาชิก", MonthlyTarget: 50000, PaidThisMonth: 50000, Status: "จ่ายแล้ว", LastPaidDate: "2026-12-07", Note: "ครบตามกำหนด" },
-      { Member: "กวิ้นนักประดิษฐ์", Role: "สมาชิก", MonthlyTarget: 50000, PaidThisMonth: 25000, Status: "ค้างบางส่วน", LastPaidDate: "2026-12-10", Note: "ค้างอีก 25,000 Jill" },
-      { Member: "กระต่ายสายลม", Role: "สมาชิก", MonthlyTarget: 50000, PaidThisMonth: 0, Status: "ยังไม่จ่าย", LastPaidDate: "", Note: "แจ้งขอเลื่อนเป็นปลายเดือน" }
+      { Member: "หมาป่าสายฟ้า", Role: "หัวหน้ากิลด์", MonthlyTarget: 50000, PaidThisMonth: 50000, Status: "จ่ายแล้ว", LastPaidDate: "2026-12-03", Note: "" },
+      { Member: "ไบซันเหล็ก", Role: "รองหัวหน้า", MonthlyTarget: 50000, PaidThisMonth: 50000, Status: "จ่ายแล้ว", LastPaidDate: "2026-12-14", Note: "" },
+      { Member: "แมวเงา", Role: "สมาชิก", MonthlyTarget: 50000, PaidThisMonth: 50000, Status: "จ่ายแล้ว", LastPaidDate: "2026-12-05", Note: "" },
+      { Member: "แกะน้อยใจดี", Role: "สมาชิก", MonthlyTarget: 50000, PaidThisMonth: 50000, Status: "จ่ายแล้ว", LastPaidDate: "2026-12-07", Note: "" },
+      { Member: "กวิ้นนักประดิษฐ์", Role: "สมาชิก", MonthlyTarget: 50000, PaidThisMonth: 25000, Status: "ค้างบางส่วน", LastPaidDate: "2026-12-10", Note: "ค้าง 25,000 Jill" },
+      { Member: "กระต่ายสายลม", Role: "สมาชิก", MonthlyTarget: 50000, PaidThisMonth: 0, Status: "ยังไม่จ่าย", LastPaidDate: "", Note: "เลื่อนปลายเดือน" }
     ]
   };
-
-  // สัญลักษณ์ 12 เผ่าสัตว์ในเกม 12 หาง (ตรวจจับจากชื่อตัวละครอัตโนมัติ)
-  const TAIL_ICONS = [
-    { keys: ["หมาป่า", "wolf"], icon: "🐺" },
-    { keys: ["ไบซัน", "กระทิง", "bison"], icon: "🐂" },
-    { keys: ["แพนด้า", "panda"], icon: "🐼" },
-    { keys: ["เพนกวิน", "กวิ้น", "penguin"], icon: "🐧" },
-    { keys: ["แมว", "cat"], icon: "🐱" },
-    { keys: ["กระต่าย", "rabbit"], icon: "🐰" },
-    { keys: ["ลิง", "monkey"], icon: "🐵" },
-    { keys: ["แกะ", "sheep"], icon: "🐑" },
-    { keys: ["วาฬ", "whale"], icon: "🐳" },
-    { keys: ["ค้างคาว", "bat"], icon: "🦇" },
-    { keys: ["ตุ่น", "mole"], icon: "🐹" },
-    { keys: ["กิ้งก่า", "chameleon"], icon: "🦎" }
-  ];
 
   let state = {
     transactions: [],
@@ -69,7 +52,6 @@
   let monthlyChartInstance = null;
   let categoryChartInstance = null;
 
-  // ---------- Helpers ----------
   const $ = (id) => document.getElementById(id);
 
   function escapeHtml(str) {
@@ -79,13 +61,6 @@
       .replace(/>/g, "&gt;")
       .replace(/"/g, "&quot;")
       .replace(/'/g, "&#39;");
-  }
-
-  function formatMemberWithTailIcon(name) {
-    const raw = String(name || "-");
-    const lower = raw.toLowerCase();
-    const match = TAIL_ICONS.find((t) => t.keys.some((k) => lower.includes(k)));
-    return match ? `${match.icon} ${escapeHtml(raw)}` : escapeHtml(raw);
   }
 
   function parseNumber(val) {
@@ -157,20 +132,19 @@
     const container = $("heroParticles");
     if (!container) return;
     container.innerHTML = "";
-    for (let i = 0; i < 18; i++) {
+    for (let i = 0; i < 16; i++) {
       const dot = document.createElement("span");
       dot.className = "ember";
-      const size = 3 + Math.random() * 5;
+      const size = 3 + Math.random() * 4;
       dot.style.width = `${size}px`;
       dot.style.height = `${size}px`;
       dot.style.left = `${Math.random() * 100}%`;
-      dot.style.animationDuration = `${6 + Math.random() * 9}s`;
+      dot.style.animationDuration = `${7 + Math.random() * 8}s`;
       dot.style.animationDelay = `${Math.random() * 6}s`;
       container.appendChild(dot);
     }
   }
 
-  // RFC-4180 CSV Parser
   function parseCSV(csvText) {
     const rows = [];
     let row = [];
@@ -235,11 +209,11 @@
     const url = `https://docs.google.com/spreadsheets/d/${encodeURIComponent(sheetId)}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent(tabName)}`;
     const res = await fetch(url, { cache: "no-store" });
     if (!res.ok) {
-      throw new Error(`ไม่สามารถดึงแท็บ "${tabName}" ได้ (HTTP ${res.status})`);
+      throw new Error(`โหลดแท็บ "${tabName}" ไม่สำเร็จ (HTTP ${res.status})`);
     }
     const text = await res.text();
     if (text.trim().startsWith("<!DOCTYPE html") || text.trim().startsWith("<html")) {
-      throw new Error(`แท็บ "${tabName}" ยังไม่ได้เปิดแชร์แบบ "ทุกคนที่มีลิงก์ดูได้" (Anyone with the link - Viewer)`);
+      throw new Error(`แท็บ "${tabName}" ยังไม่ได้เปิดสิทธิ์อ่านสาธารณะ`);
     }
     return parseCSV(text);
   }
@@ -305,7 +279,6 @@
     }));
   }
 
-  // ---------- Load Data ----------
   async function loadAllData() {
     const sheetId = String(CFG.googleSheetId || "").trim();
     const statusBadge = $("syncStatusBadge");
@@ -321,7 +294,7 @@
       state.lastSync = new Date();
 
       statusBadge.className = "status-badge status-demo";
-      statusText.textContent = "โหมดข้อมูลตัวอย่าง (Demo Mode)";
+      statusText.textContent = "ข้อมูลตัวอย่าง";
       banner.className = "banner banner-amber";
       banner.style.display = "flex";
       openSheetBtn.style.display = "none";
@@ -331,7 +304,7 @@
     }
 
     statusBadge.className = "status-badge status-demo";
-    statusText.textContent = "กำลังซิงก์จาก Google Sheets...";
+    statusText.textContent = "กำลังซิงก์ข้อมูล...";
     openSheetBtn.href = `https://docs.google.com/spreadsheets/d/${encodeURIComponent(sheetId)}/edit`;
     openSheetBtn.style.display = "inline-flex";
 
@@ -351,17 +324,17 @@
 
       const timeStr = state.lastSync.toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit" });
       statusBadge.className = "status-badge status-live";
-      statusText.textContent = `ซิงก์ Google Sheets แล้ว (${timeStr})`;
+      statusText.textContent = `อัปเดตล่าสุด ${timeStr}`;
       banner.style.display = "none";
 
       renderAll();
     } catch (err) {
       console.error(err);
       statusBadge.className = "status-badge status-error";
-      statusText.textContent = "เชื่อมต่อ Google Sheets ไม่สำเร็จ";
+      statusText.textContent = "เชื่อมต่อไม่สำเร็จ";
       banner.className = "banner banner-error";
-      $("bannerTitle").textContent = "ไม่สามารถดึงข้อมูลจาก Google Sheets ได้";
-      $("bannerMessage").textContent = `${err.message} — ระบบแสดงข้อมูลตัวอย่างชั่วคราว`;
+      $("bannerTitle").textContent = "ไม่สามารถโหลดข้อมูลจาก Google Sheets ได้";
+      $("bannerMessage").textContent = err.message;
       banner.style.display = "flex";
 
       state.transactions = mapTransactionRows(DEMO_DATA.transactions);
@@ -372,17 +345,16 @@
     }
   }
 
-  // ---------- Render Functions ----------
   function renderHeaderAndAudit() {
-    $("guildName").textContent = CFG.guildName || "กิลด์ Oriental";
+    $("guildName").textContent = CFG.guildName || "Oriental";
     $("guildSubtitle").textContent = CFG.guildSubtitle || "12 Tails Online • Server Tailsx";
     $("treasurerName").textContent = CFG.treasurerName || "เหรัญญิกกิลด์";
-    document.title = `${CFG.guildName || "กิลด์ Oriental"} | 12 Tails - Server Tailsx`;
+    document.title = `${CFG.guildName || "Oriental"} Guild Treasury | 12 Tails - Server Tailsx`;
 
     const rulesEl = $("auditRulesList");
     const rules = Array.isArray(CFG.auditRules) && CFG.auditRules.length
       ? CFG.auditRules
-      : ["บันทึกรายรับ-รายจ่ายทุกครั้งพร้อมหลักฐานรูปภาพในเกม"];
+      : ["บันทึกรายรับ-รายจ่ายทุกครั้งพร้อมหลักฐานภาพในเกม"];
     rulesEl.innerHTML = rules.map((r) => `<li>${escapeHtml(r)}</li>`).join("");
   }
 
@@ -439,21 +411,21 @@
 
     const balanceText = formatMoney(balance);
     $("kpiBalance").textContent = balanceText;
-    $("kpiBalanceSub").textContent = `รายการล่าสุดเมื่อ: ${latestDate}`;
+    $("kpiBalanceSub").textContent = `ล่าสุด: ${latestDate}`;
     if ($("heroBalance")) $("heroBalance").textContent = balanceText;
-    if ($("heroBalanceSub")) $("heroBalanceSub").textContent = `รายการล่าสุดเมื่อ: ${latestDate}`;
+    if ($("heroBalanceSub")) $("heroBalanceSub").textContent = `ล่าสุด: ${latestDate}`;
 
     $("kpiIncome").textContent = formatMoney(totalIncome);
-    $("kpiIncomeSub").textContent = `${incomeCount} รายการ (รายรับ/บริจาค/ค่าบำรุง)`;
+    $("kpiIncomeSub").textContent = `${incomeCount} รายการ`;
     $("kpiExpense").textContent = formatMoney(totalExpense);
     $("kpiExpenseSub").textContent = `${expenseCount} รายการ`;
     $("kpiItems").textContent = `${state.items.length} รายการ`;
-    $("kpiItemsSub").textContent = `รวมทั้งหมด ${totalItemQty.toLocaleString("th-TH")} ชิ้น`;
+    $("kpiItemsSub").textContent = `รวม ${totalItemQty.toLocaleString("th-TH")} ชิ้น`;
 
     const recent = [...txs].reverse().slice(0, 5);
     const recentBody = $("recentTxBody");
     if (!recent.length) {
-      recentBody.innerHTML = `<tr><td colspan="5" class="empty-cell">ยังไม่มีรายการบันทึก</td></tr>`;
+      recentBody.innerHTML = `<tr><td colspan="5" class="empty-cell">ยังไม่มีรายการ</td></tr>`;
     } else {
       recentBody.innerHTML = recent.map((tx) => `
         <tr>
@@ -461,7 +433,7 @@
           <td><span class="badge ${getTypeBadgeClass(tx.Type)}">${escapeHtml(tx.Type)}</span></td>
           <td>
             ${escapeHtml(tx.Description)}
-            <span class="sub-note">${formatMemberWithTailIcon(tx.Member)} • ${escapeHtml(tx.Category)}</span>
+            <span class="sub-note">${escapeHtml(tx.Member)} • ${escapeHtml(tx.Category)}</span>
           </td>
           <td class="text-right num ${tx.SignedAmount >= 0 ? "amt-plus" : "amt-minus"}">
             ${formatMoney(tx.SignedAmount, true)}
@@ -474,15 +446,15 @@
     const donors = computeLeaderboard().slice(0, 5);
     const topDonorsEl = $("topDonorsList");
     if (!donors.length) {
-      topDonorsEl.innerHTML = `<div class="empty-cell">ยังไม่มีข้อมูลการบริจาคหรือค่าบำรุง</div>`;
+      topDonorsEl.innerHTML = `<div class="empty-cell">ยังไม่มีข้อมูล</div>`;
     } else {
       topDonorsEl.innerHTML = donors.map((d, idx) => `
         <div class="donor-mini-item">
           <div class="donor-mini-left">
             <span class="rank-circle ${idx < 3 ? `rank-${idx + 1}` : ""}">${idx + 1}</span>
             <div>
-              <strong>${formatMemberWithTailIcon(d.member)}</strong>
-              <span class="sub-note">${d.count} ครั้ง • ล่าสุด ${escapeHtml(d.lastDate)}</span>
+              <strong>${escapeHtml(d.member)}</strong>
+              <span class="sub-note">${d.count} ครั้ง • ${escapeHtml(d.lastDate)}</span>
             </div>
           </div>
           <strong class="num" style="color: var(--gold-bright);">${formatMoney(d.total)}</strong>
@@ -515,26 +487,14 @@
       data: {
         labels: months,
         datasets: [
-          {
-            label: "รายรับรวม",
-            data: incomeSeries,
-            backgroundColor: "rgba(34, 197, 94, 0.82)",
-            borderRadius: 7
-          },
-          {
-            label: "รายจ่ายรวม",
-            data: expenseSeries,
-            backgroundColor: "rgba(244, 63, 94, 0.82)",
-            borderRadius: 7
-          }
+          { label: "รายรับ", data: incomeSeries, backgroundColor: "rgba(34, 197, 94, 0.82)", borderRadius: 7 },
+          { label: "รายจ่าย", data: expenseSeries, backgroundColor: "rgba(244, 63, 94, 0.82)", borderRadius: 7 }
         ]
       },
       options: {
         responsive: true,
         maintainAspectRatio: false,
-        plugins: {
-          legend: { labels: { color: "#e2e8f0", font: { family: "Prompt" } } }
-        },
+        plugins: { legend: { labels: { color: "#e2e8f0", font: { family: "Prompt" } } } },
         scales: {
           x: { ticks: { color: "#9aa9c4", font: { family: "Prompt" } }, grid: { color: "rgba(245,185,66,0.07)" } },
           y: { ticks: { color: "#9aa9c4", font: { family: "Prompt" } }, grid: { color: "rgba(245,185,66,0.1)" } }
@@ -557,12 +517,7 @@
       data: {
         labels: catLabels,
         datasets: [
-          {
-            data: catValues,
-            backgroundColor: catLabels.map((_, i) => palette[i % palette.length]),
-            borderColor: "#10182b",
-            borderWidth: 2
-          }
+          { data: catValues, backgroundColor: catLabels.map((_, i) => palette[i % palette.length]), borderColor: "#10182b", borderWidth: 2 }
         ]
       },
       options: {
@@ -577,7 +532,7 @@
 
   function renderProofButton(url, title, meta) {
     if (!url) return `<span style="color: var(--text-muted);">-</span>`;
-    return `<button class="btn-proof" data-proof-url="${escapeHtml(url)}" data-proof-title="${escapeHtml(title)}" data-proof-meta="${escapeHtml(meta)}">🖼️ ดูรูป</button>`;
+    return `<button class="btn-proof" data-proof-url="${escapeHtml(url)}" data-proof-title="${escapeHtml(title)}" data-proof-meta="${escapeHtml(meta)}">ดูหลักฐาน</button>`;
   }
 
   function renderLedger() {
@@ -608,15 +563,15 @@
     });
 
     $("ledgerFilterSummary").innerHTML = `
-      <span>แสดง <strong>${filtered.length}</strong> รายการ</span>
-      <span>รายรับช่วงนี้: <strong class="amt-plus">${formatMoney(fIncome, true)}</strong></span>
-      <span>รายจ่ายช่วงนี้: <strong class="amt-minus">${formatMoney(-fExpense, true)}</strong></span>
-      <span>สุทธิช่วงนี้: <strong>${formatMoney(fIncome - fExpense, true)}</strong></span>
+      <span>ทั้งหมด <strong>${filtered.length}</strong> รายการ</span>
+      <span>รายรับ: <strong class="amt-plus">${formatMoney(fIncome, true)}</strong></span>
+      <span>รายจ่าย: <strong class="amt-minus">${formatMoney(-fExpense, true)}</strong></span>
+      <span>สุทธิ: <strong>${formatMoney(fIncome - fExpense, true)}</strong></span>
     `;
 
     const tbody = $("ledgerTableBody");
     if (!displayRows.length) {
-      tbody.innerHTML = `<tr><td colspan="10" class="empty-cell">ไม่พบรายการที่ตรงกับเงื่อนไขการค้นหา</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="10" class="empty-cell">ไม่พบรายการ</td></tr>`;
       return;
     }
 
@@ -626,10 +581,10 @@
         <td class="num">${escapeHtml(tx.Date)}</td>
         <td><span class="badge ${getTypeBadgeClass(tx.Type)}">${escapeHtml(tx.Type)}</span></td>
         <td>${escapeHtml(tx.Category)}</td>
-        <td><strong>${formatMemberWithTailIcon(tx.Member)}</strong></td>
+        <td><strong>${escapeHtml(tx.Member)}</strong></td>
         <td>
           ${escapeHtml(tx.Description)}
-          ${tx.Note ? `<span class="sub-note">หมายเหตุ: ${escapeHtml(tx.Note)}</span>` : ""}
+          ${tx.Note ? `<span class="sub-note">${escapeHtml(tx.Note)}</span>` : ""}
         </td>
         <td class="text-right num ${tx.SignedAmount >= 0 ? "amt-plus" : "amt-minus"}">
           ${formatMoney(tx.SignedAmount, true)}
@@ -642,7 +597,6 @@
   }
 
   function renderVault() {
-    // อัปเดตตัวเลขสรุปบน Vault Spotlight
     if ($("vaultTotalCount")) $("vaultTotalCount").textContent = state.items.length;
     if ($("vaultReadyCount")) $("vaultReadyCount").textContent = state.items.filter((i) => i.Status === "พร้อมใช้").length;
     if ($("vaultBorrowedCount")) $("vaultBorrowedCount").textContent = state.items.filter((i) => i.Status === "ยืมอยู่").length;
@@ -664,7 +618,7 @@
 
     const tbody = $("vaultTableBody");
     if (!filtered.length) {
-      tbody.innerHTML = `<tr><td colspan="9" class="empty-cell">ไม่พบไอเทมในคลังกองกลาง</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="9" class="empty-cell">ไม่พบรายการไอเทม</td></tr>`;
       return;
     }
 
@@ -674,7 +628,7 @@
         <td><strong>${escapeHtml(item.ItemName)}</strong></td>
         <td>${escapeHtml(item.Category)}</td>
         <td class="text-right num"><strong>${item.Quantity.toLocaleString("th-TH")}</strong></td>
-        <td>${formatMemberWithTailIcon(item.Holder)}</td>
+        <td>${escapeHtml(item.Holder)}</td>
         <td class="text-center"><span class="badge ${getStatusBadgeClass(item.Status)}">${escapeHtml(item.Status)}</span></td>
         <td class="num">${escapeHtml(item.UpdatedDate)}</td>
         <td class="text-center">${renderProofButton(item.ProofURL, `${item.ItemID}: ${item.ItemName}`, `จำนวน ${item.Quantity} • ผู้ถือครอง: ${item.Holder}`)}</td>
@@ -705,15 +659,14 @@
     const all = computeLeaderboard();
     const q = ($("memberSearch").value || "").trim().toLowerCase();
 
-    const medals = ["🥇", "🥈", "🥉"];
     const podiumEl = $("podiumGrid");
     if (!all.length) {
       podiumEl.innerHTML = "";
     } else {
       podiumEl.innerHTML = all.slice(0, 3).map((m, idx) => `
         <article class="podium-card podium-${idx + 1}">
-          <div class="podium-medal">${medals[idx]}</div>
-          <div class="podium-name">${formatMemberWithTailIcon(m.member)}</div>
+          <div class="podium-medal"><span class="rank-circle rank-${idx + 1}" style="width:36px;height:36px;font-size:0.95rem;">#${idx + 1}</span></div>
+          <div class="podium-name">${escapeHtml(m.member)}</div>
           <div class="podium-total">${formatMoney(m.total)}</div>
           <div class="podium-meta">บริจาค ${formatMoney(m.donate)} • ค่าบำรุง ${formatMoney(m.dues)} (${m.count} ครั้ง)</div>
         </article>
@@ -723,7 +676,7 @@
     const filtered = q ? all.filter((m) => m.member.toLowerCase().includes(q)) : all;
     const tbody = $("leaderboardTableBody");
     if (!filtered.length) {
-      tbody.innerHTML = `<tr><td colspan="7" class="empty-cell">ยังไม่มีข้อมูลการบริจาคหรือค่าบำรุง</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="7" class="empty-cell">ยังไม่มีข้อมูล</td></tr>`;
       return;
     }
 
@@ -732,7 +685,7 @@
       return `
         <tr>
           <td class="text-center"><span class="rank-circle ${rank <= 3 ? `rank-${rank}` : ""}">${rank}</span></td>
-          <td><strong>${formatMemberWithTailIcon(m.member)}</strong></td>
+          <td><strong>${escapeHtml(m.member)}</strong></td>
           <td class="text-right num">${formatMoney(m.donate)}</td>
           <td class="text-right num">${formatMoney(m.dues)}</td>
           <td class="text-right num" style="color: var(--gold-bright); font-weight: 600;">${formatMoney(m.total)}</td>
@@ -749,7 +702,7 @@
     const tbody = $("duesTableBody");
 
     if (!filtered.length) {
-      tbody.innerHTML = `<tr><td colspan="8" class="empty-cell">ยังไม่มีข้อมูลในแท็บ Dues</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="8" class="empty-cell">ยังไม่มีข้อมูล</td></tr>`;
       return;
     }
 
@@ -758,7 +711,7 @@
       const barClass = pct >= 100 ? "" : pct > 0 ? "partial" : "zero";
       return `
         <tr>
-          <td><strong>${formatMemberWithTailIcon(d.Member)}</strong></td>
+          <td><strong>${escapeHtml(d.Member)}</strong></td>
           <td>${escapeHtml(d.Role)}</td>
           <td class="text-right num">${formatMoney(d.MonthlyTarget)}</td>
           <td class="text-right num">${formatMoney(d.PaidThisMonth)}</td>
@@ -776,7 +729,6 @@
     }).join("");
   }
 
-  // ---------- Export CSV ----------
   function exportFilteredCSV() {
     const rows = state.filteredTransactions;
     const headers = ["ID", "Date", "Type", "Category", "Member", "Description", "SignedAmount", "RunningBalance", "ProofURL", "Recorder", "Note"];
@@ -794,7 +746,6 @@
     URL.revokeObjectURL(url);
   }
 
-  // ---------- Proof Modal ----------
   function openProofModal(rawUrl, title, meta) {
     const modal = $("proofModal");
     const img = $("proofModalImg");
@@ -824,7 +775,6 @@
     $("proofModalImg").src = "";
   }
 
-  // ---------- Tabs & Events ----------
   function switchTab(tabName) {
     document.querySelectorAll(".nav-tab").forEach((btn) => {
       const active = btn.dataset.tab === tabName;
@@ -877,7 +827,6 @@
     });
   }
 
-  // ---------- Init ----------
   spawnHeroParticles();
   renderHeaderAndAudit();
   bindEvents();

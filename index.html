@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ระบบตรวจสอบคลังกิลด์ Oriental | 12 Tails - Server Tailsx</title>
+  <title>Oriental Guild Treasury | 12 Tails - Server Tailsx</title>
   <link rel="icon" type="image/jpeg" href="assets/oriental-crest.jpg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -13,7 +13,7 @@
 </head>
 <body>
   <div class="app-shell">
-    <!-- Immersive RPG Hero Banner -->
+    <!-- Hero Banner -->
     <section class="hero-banner">
       <div class="hero-bg" aria-hidden="true"></div>
       <div class="hero-vignette" aria-hidden="true"></div>
@@ -22,7 +22,7 @@
       <div class="hero-inner">
         <div class="hero-left">
           <div class="crest-frame">
-            <img src="assets/oriental-crest.jpg" alt="ตราสัญลักษณ์กิลด์ Oriental" class="crest-img" />
+            <img src="assets/oriental-crest.jpg" alt="Oriental Guild Crest" class="crest-img" />
             <div class="crest-ring" aria-hidden="true"></div>
           </div>
 
@@ -34,7 +34,7 @@
             </div>
 
             <div class="brand-title-row">
-              <h1 id="guildName">กิลด์ Oriental</h1>
+              <h1 id="guildName">Oriental</h1>
               <span class="server-pill" id="guildSubtitle">12 Tails Online • Server Tailsx</span>
             </div>
 
@@ -43,69 +43,55 @@
               <span class="dot-sep">•</span>
               <span id="syncStatusBadge" class="status-badge status-demo">
                 <span class="status-dot"></span>
-                <span id="syncStatusText">กำลังโหลดข้อมูล...</span>
+                <span id="syncStatusText">กำลังโหลด...</span>
               </span>
             </p>
 
             <div class="hero-actions">
-              <button id="btnRefresh" class="btn btn-glass" title="ดึงข้อมูลล่าสุดจาก Google Sheets">
-                <span class="btn-icon">↻</span> รีเฟรชข้อมูล
+              <button id="btnRefresh" class="btn btn-glass" title="รีเฟรชข้อมูล">
+                <span class="btn-icon">↻</span> รีเฟรช
               </button>
               <a id="btnOpenSheet" class="btn btn-gold" href="#" target="_blank" rel="noopener noreferrer" style="display: none;">
-                <span class="btn-icon">↗</span> ดูข้อมูลดิบใน Google Sheets
+                <span class="btn-icon">↗</span> Google Sheets
               </a>
             </div>
           </div>
         </div>
 
-        <!-- Treasury Chest Spotlight -->
+        <!-- Treasury Balance Card -->
         <div class="hero-treasury-card">
           <div class="chest-art-wrap">
-            <img src="assets/treasury-chest.jpg" alt="หีบสมบัติคลังกิลด์ Oriental" class="chest-art" />
+            <img src="assets/treasury-chest.jpg" alt="Guild Treasury" class="chest-art" />
           </div>
           <div class="hero-treasury-info">
             <span class="hero-treasury-label">ยอดเงินกองกลางคงเหลือ</span>
             <div class="hero-treasury-value" id="heroBalance">0 Jill</div>
-            <span class="hero-treasury-sub" id="heroBalanceSub">อัปเดตล่าสุด: -</span>
+            <span class="hero-treasury-sub" id="heroBalanceSub">ล่าสุด: -</span>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- Sticky Glass Navigation Bar -->
+    <!-- Navigation -->
     <header class="sticky-nav-wrap">
       <nav class="nav-tabs" role="tablist" aria-label="เมนูหลัก">
         <div class="nav-tabs-inner">
-          <button class="nav-tab active" data-tab="dashboard" role="tab" aria-selected="true">
-            <span class="tab-ico">⚜️</span> ภาพรวมคลังกิลด์
-          </button>
-          <button class="nav-tab" data-tab="ledger" role="tab" aria-selected="false">
-            <span class="tab-ico">📜</span> บัญชีรายรับ-รายจ่าย
-          </button>
-          <button class="nav-tab" data-tab="vault" role="tab" aria-selected="false">
-            <span class="tab-ico">💎</span> คลังไอเทมกองกลาง
-          </button>
-          <button class="nav-tab" data-tab="members" role="tab" aria-selected="false">
-            <span class="tab-ico">🏆</span> ยอดบริจาค & ค่าบำรุง
-          </button>
-          <button class="nav-tab" data-tab="audit" role="tab" aria-selected="false">
-            <span class="tab-ico">🛡️</span> ความโปร่งใส & วิธีตั้งค่า
-          </button>
+          <button class="nav-tab active" data-tab="dashboard" role="tab" aria-selected="true">ภาพรวม</button>
+          <button class="nav-tab" data-tab="ledger" role="tab" aria-selected="false">รายรับ-รายจ่าย</button>
+          <button class="nav-tab" data-tab="vault" role="tab" aria-selected="false">คลังไอเทม</button>
+          <button class="nav-tab" data-tab="members" role="tab" aria-selected="false">บริจาค & ค่าบำรุง</button>
+          <button class="nav-tab" data-tab="audit" role="tab" aria-selected="false">ระเบียบคลังกิลด์</button>
         </div>
       </nav>
     </header>
 
     <!-- Main Content -->
     <main class="main-content">
-      <!-- Demo Mode / Error Banner -->
       <div id="infoBanner" class="banner banner-amber" style="display: none;">
         <div class="banner-body">
-          <strong id="bannerTitle">กำลังแสดงข้อมูลตัวอย่าง (Demo Mode)</strong>
-          <p id="bannerMessage">
-            ยังไม่ได้เชื่อมต่อ Google Sheets — หากต้องการใช้ข้อมูลจริงของกิลด์ ให้เปิดไฟล์ <code>config.js</code> แล้วนำ <code>googleSheetId</code> ของคุณมาใส่
-          </p>
+          <strong id="bannerTitle">ข้อมูลตัวอย่าง</strong>
+          <p id="bannerMessage">ยังไม่ได้เชื่อมต่อฐานข้อมูล Google Sheets</p>
         </div>
-        <button class="btn btn-sm btn-gold" data-jump-tab="audit">ดูวิธีเชื่อมต่อ</button>
       </div>
 
       <!-- TAB 1: DASHBOARD -->
@@ -113,26 +99,23 @@
         <div class="kpi-grid">
           <article class="kpi-card kpi-gold">
             <div class="kpi-top">
-              <span class="kpi-label">ยอดเงินคงเหลือปัจจุบัน</span>
-              <span class="kpi-glyph">🪙</span>
+              <span class="kpi-label">ยอดคงเหลือปัจจุบัน</span>
             </div>
             <div class="kpi-value" id="kpiBalance">0 Jill</div>
-            <div class="kpi-sub" id="kpiBalanceSub">อัปเดตล่าสุด: -</div>
+            <div class="kpi-sub" id="kpiBalanceSub">ล่าสุด: -</div>
           </article>
 
           <article class="kpi-card kpi-green">
             <div class="kpi-top">
-              <span class="kpi-label">รายรับรวมทั้งหมด</span>
-              <span class="kpi-glyph">📈</span>
+              <span class="kpi-label">รายรับรวม</span>
             </div>
             <div class="kpi-value" id="kpiIncome">0 Jill</div>
-            <div class="kpi-sub" id="kpiIncomeSub">0 รายการ (รายรับ/บริจาค/ค่าบำรุง)</div>
+            <div class="kpi-sub" id="kpiIncomeSub">0 รายการ</div>
           </article>
 
           <article class="kpi-card kpi-rose">
             <div class="kpi-top">
-              <span class="kpi-label">รายจ่ายรวมทั้งหมด</span>
-              <span class="kpi-glyph">📉</span>
+              <span class="kpi-label">รายจ่ายรวม</span>
             </div>
             <div class="kpi-value" id="kpiExpense">0 Jill</div>
             <div class="kpi-sub" id="kpiExpenseSub">0 รายการ</div>
@@ -140,19 +123,17 @@
 
           <article class="kpi-card kpi-sky">
             <div class="kpi-top">
-              <span class="kpi-label">ไอเทมในคลังกองกลาง</span>
-              <span class="kpi-glyph">💎</span>
+              <span class="kpi-label">ไอเทมในคลัง</span>
             </div>
             <div class="kpi-value" id="kpiItems">0 รายการ</div>
-            <div class="kpi-sub" id="kpiItemsSub">รวมทั้งหมด 0 ชิ้น</div>
+            <div class="kpi-sub" id="kpiItemsSub">รวม 0 ชิ้น</div>
           </article>
         </div>
 
         <div class="charts-grid">
           <article class="card ornate-card">
             <div class="card-header">
-              <h2>สรุปรายรับ - รายจ่ายรายเดือน</h2>
-              <span class="card-hint">เปรียบเทียบเงินเข้าและเงินออกแต่ละเดือน</span>
+              <h2>รายรับ - รายจ่ายรายเดือน</h2>
             </div>
             <div class="chart-wrap">
               <canvas id="monthlyChart"></canvas>
@@ -162,7 +143,6 @@
           <article class="card ornate-card">
             <div class="card-header">
               <h2>สัดส่วนตามหมวดหมู่</h2>
-              <span class="card-hint">แยกตามหมวดหมู่ของรายการ</span>
             </div>
             <div class="chart-wrap chart-wrap-sm">
               <canvas id="categoryChart"></canvas>
@@ -173,7 +153,7 @@
         <div class="dashboard-bottom-grid">
           <article class="card ornate-card">
             <div class="card-header">
-              <h2>รายการเคลื่อนไหวล่าสุด</h2>
+              <h2>รายการล่าสุด</h2>
               <button class="btn-link" data-jump-tab="ledger">ดูทั้งหมด →</button>
             </div>
             <div class="table-responsive">
@@ -194,8 +174,8 @@
 
           <article class="card ornate-card">
             <div class="card-header">
-              <h2>Top 5 ผู้สนับสนุนคลังกิลด์</h2>
-              <button class="btn-link" data-jump-tab="members">ดูอันดับทั้งหมด →</button>
+              <h2>Top 5 ผู้สนับสนุน</h2>
+              <button class="btn-link" data-jump-tab="members">ดูทั้งหมด →</button>
             </div>
             <div id="topDonorsList" class="donor-mini-list"></div>
           </article>
@@ -206,15 +186,12 @@
       <section id="tab-ledger" class="tab-panel">
         <article class="card ornate-card">
           <div class="card-header card-header-wrap">
-            <div>
-              <h2>📜 บัญชีรายรับ - รายจ่าย (ตรวจสอบย้อนหลังได้ทุกรายการ)</h2>
-              <span class="card-hint">คำนวณยอดคงเหลือสะสมอัตโนมัติตามลำดับเวลา</span>
-            </div>
-            <button id="btnExportCsv" class="btn btn-gold">⬇ ส่งออก CSV</button>
+            <h2>บัญชีรายรับ-รายจ่าย</h2>
+            <button id="btnExportCsv" class="btn btn-gold">ส่งออก CSV</button>
           </div>
 
           <div class="filters-bar">
-            <input type="search" id="ledgerSearch" class="input" placeholder="ค้นหา ID, สมาชิก, รายละเอียด, หมายเหตุ..." />
+            <input type="search" id="ledgerSearch" class="input" placeholder="ค้นหา ID, สมาชิก, รายละเอียด..." />
             <select id="ledgerTypeFilter" class="select">
               <option value="">ประเภท: ทั้งหมด</option>
               <option value="รายรับ">รายรับ</option>
@@ -240,10 +217,10 @@
                   <th>วันที่</th>
                   <th>ประเภท</th>
                   <th>หมวดหมู่</th>
-                  <th>สมาชิก / ผู้เกี่ยวข้อง</th>
+                  <th>สมาชิก</th>
                   <th>รายละเอียด</th>
                   <th class="text-right">จำนวนเงิน</th>
-                  <th class="text-right">ยอดคงเหลือสะสม</th>
+                  <th class="text-right">คงเหลือสะสม</th>
                   <th class="text-center">หลักฐาน</th>
                   <th>ผู้บันทึก</th>
                 </tr>
@@ -254,20 +231,19 @@
         </article>
       </section>
 
-      <!-- TAB 3: GUILD VAULT (ITEMS) -->
+      <!-- TAB 3: GUILD VAULT -->
       <section id="tab-vault" class="tab-panel">
-        <!-- Vault Reliquary Spotlight -->
         <div class="vault-spotlight">
           <div class="vault-art-wrap">
-            <img src="assets/vault-reliquary.jpg" alt="คลังคริสตัลไอเทมกิลด์ Oriental" class="vault-art" />
+            <img src="assets/vault-reliquary.jpg" alt="Guild Vault" class="vault-art" />
           </div>
           <div class="vault-spotlight-body">
             <div class="hero-kicker" style="margin-bottom: 4px;">
               <span class="ornament-diamond">◆</span>
               <span class="kicker-en">ORIENTAL GUILD VAULT</span>
             </div>
-            <h2>คลังไอเทมกองกลางกิลด์ Oriental</h2>
-            <p>ตรวจสอบรายการวัตถุดิบ อุปกรณ์ ยาบัฟ และชิ้นส่วนบอสของกองกลาง พร้อมระบุผู้ถือครองและสถานะปัจจุบันอย่างโปร่งใส</p>
+            <h2>คลังไอเทมกองกลาง</h2>
+            <p>รายการไอเทมและอุปกรณ์กองกลาง พร้อมสถานะผู้ถือครองปัจจุบัน</p>
             <div class="vault-stat-chips">
               <span class="vault-chip">ทั้งหมด <strong id="vaultTotalCount">0</strong> รายการ</span>
               <span class="vault-chip chip-ready">พร้อมใช้ <strong id="vaultReadyCount">0</strong></span>
@@ -279,7 +255,7 @@
 
         <article class="card ornate-card">
           <div class="filters-bar">
-            <input type="search" id="vaultSearch" class="input" placeholder="ค้นหาชื่อไอเทม, ผู้ถือครอง, หมายเหตุ..." />
+            <input type="search" id="vaultSearch" class="input" placeholder="ค้นหาชื่อไอเทม, ผู้ถือครอง..." />
             <select id="vaultCategoryFilter" class="select">
               <option value="">หมวดหมู่: ทั้งหมด</option>
             </select>
@@ -318,10 +294,7 @@
 
         <article class="card ornate-card">
           <div class="card-header card-header-wrap">
-            <div>
-              <h2>🏆 อันดับยอดบริจาคและค่าบำรุงสะสมของสมาชิก</h2>
-              <span class="card-hint">คำนวณอัตโนมัติจากรายการประเภท "บริจาค" และ "ค่าบำรุง"</span>
-            </div>
+            <h2>สรุปยอดบริจาคและค่าบำรุง</h2>
             <input type="search" id="memberSearch" class="input input-sm" placeholder="ค้นหาชื่อสมาชิก..." />
           </div>
           <div class="table-responsive">
@@ -344,10 +317,7 @@
 
         <article class="card ornate-card" style="margin-top: 20px;">
           <div class="card-header card-header-wrap">
-            <div>
-              <h2>📋 ตารางเช็กสถานะค่าบำรุงกิลด์รายเดือน</h2>
-              <span class="card-hint">ดึงข้อมูลจากแท็บ Dues ใน Google Sheets</span>
-            </div>
+            <h2>สถานะค่าบำรุงรายเดือน</h2>
             <select id="duesStatusFilter" class="select select-sm">
               <option value="">สถานะ: ทั้งหมด</option>
               <option value="จ่ายแล้ว">จ่ายแล้ว</option>
@@ -375,62 +345,25 @@
         </article>
       </section>
 
-      <!-- TAB 5: AUDIT & SETUP -->
+      <!-- TAB 5: POLICY & AUDIT -->
       <section id="tab-audit" class="tab-panel">
-        <div class="audit-grid">
-          <article class="card ornate-card">
-            <div class="card-header">
-              <h2>🛡️ กฎความโปร่งใสของคลังกิลด์ Oriental</h2>
-            </div>
-            <ul id="auditRulesList" class="rules-list"></ul>
-
-            <div class="transparency-box">
-              <h3>ทำไมระบบนี้ถึงตรวจสอบได้ 100%?</h3>
-              <p>
-                หน้าเว็บนี้โฮสต์บน <strong>GitHub Pages</strong> และดึงข้อมูลแบบเรียลไทม์จาก <strong>Google Sheets</strong> โดยตรง:
-              </p>
-              <ul>
-                <li><strong>ประวัติการแก้ไขย้อนหลัง (Version History):</strong> ใน Google Sheets ทุกการแก้ตัวเลขจะถูกบันทึกวัน-เวลาและบัญชีผู้แก้ไขไว้ทั้งหมด ไม่สามารถแอบแก้เงียบๆ ได้</li>
-                <li><strong>ยอดคงเหลือสะสมคำนวณอัตโนมัติ:</strong> หน้าเว็บคำนวณ Running Balance ใหม่ทุกครั้งจากรายการทั้งหมด ทำให้ตัวเลขตรงกันทุกบรรทัด</li>
-                <li><strong>หลักฐานรูปภาพแนบทุกรายการ:</strong> สมาชิกกดดูสกรีนช็อตการเทรดหรือคลังในเกมได้ทันทีจากหน้าเว็บ</li>
-              </ul>
-            </div>
-          </article>
-
-          <article class="card ornate-card">
-            <div class="card-header">
-              <h2>⚙️ วิธีเชื่อม Google Sheets ของคุณ (3 ขั้นตอน)</h2>
-            </div>
-            <ol class="setup-steps">
-              <li>
-                <strong>สร้างไฟล์ Google Sheets ใหม่</strong> แล้วสร้าง 3 แท็บชื่อ
-                <code>Transactions</code>, <code>Items</code>, และ <code>Dues</code>
-                (สามารถนำเข้าไฟล์ตัวอย่างจากโฟลเดอร์ <code>templates/</code> ได้เลย)
-              </li>
-              <li>
-                <strong>เปิดสิทธิ์การแชร์แบบดูได้อย่างเดียว:</strong> กดปุ่ม <em>Share (แชร์)</em> มุมขวาบนของ Google Sheets → เปลี่ยนเป็น <em>Anyone with the link (ทุกคนที่มีลิงก์)</em> → สิทธิ์ <em>Viewer (ผู้มีสิทธิ์อ่าน)</em>
-              </li>
-              <li>
-                <strong>ใส่ Sheet ID ในไฟล์ <code>config.js</code>:</strong> คัดลอกรหัสระหว่าง <code>/d/</code> และ <code>/edit</code> จากลิงก์ Google Sheets ของคุณ ไปใส่ที่ตัวแปร <code>googleSheetId</code> แล้วอัปโหลดขึ้น GitHub Pages
-              </li>
-            </ol>
-
-            <div class="tip-box">
-              <strong>💡 ทิปการแนบรูปหลักฐานจาก Google Drive:</strong><br />
-              อัปโหลดสกรีนช็อตในเกมลงโฟลเดอร์ Google Drive ที่แชร์แบบ <em>ทุกคนที่มีลิงก์ดูได้</em> แล้วคัดลอกลิงก์ไฟล์มาวางในคอลัมน์ <code>ProofURL</code> ได้เลย — หน้าเว็บจะแปลงลิงก์ Google Drive เป็นรูปภาพให้อัตโนมัติ!
-            </div>
-          </article>
-        </div>
+        <article class="card ornate-card">
+          <div class="card-header">
+            <h2>ระเบียบคลังกิลด์ Oriental</h2>
+          </div>
+          <ul id="auditRulesList" class="rules-list"></ul>
+          <div class="transparency-box">
+            <h3>การตรวจสอบย้อนหลัง</h3>
+            <p>
+              ข้อมูลทั้งหมดดึงจาก Google Sheets ของกิลด์โดยตรง สมาชิกสามารถตรวจสอบยอดคงเหลือสะสม รูปหลักฐาน และประวัติการแก้ไข (Version History) ได้ตลอดเวลา
+            </p>
+          </div>
+        </article>
       </section>
     </main>
 
     <footer class="footer">
-      <div class="twelve-tails-strip" aria-label="12 เผ่าสัตว์ในตำนาน 12 หาง">
-        <span>🐺 หมาป่า</span><span>🐂 ไบซัน</span><span>🐼 แพนด้า</span><span>🐧 เพนกวิน</span>
-        <span>🐱 แมว</span><span>🐰 กระต่าย</span><span>🐵 ลิง</span><span>🐑 แกะ</span>
-        <span>🐳 วาฬ</span><span>🦇 ค้างคาว</span><span>🐹 ตุ่น</span><span>🦎 กิ้งก่า</span>
-      </div>
-      <p>ระบบบัญชีคลังกิลด์ Oriental • 12 Tails Online (Server Tailsx) • ขับเคลื่อนด้วย GitHub Pages + Google Sheets</p>
+      <p>Oriental Guild Treasury • 12 Tails Online (Server Tailsx)</p>
     </footer>
   </div>
 
@@ -442,20 +375,19 @@
           <h3 id="proofModalTitle">หลักฐานรายการ</h3>
           <p id="proofModalMeta" class="modal-meta"></p>
         </div>
-        <button id="proofModalClose" class="modal-close" aria-label="ปิดหน้าต่าง">✕</button>
+        <button id="proofModalClose" class="modal-close" aria-label="ปิด">✕</button>
       </div>
       <div class="modal-body">
         <div id="proofImageWrap" class="proof-image-wrap">
           <img id="proofModalImg" src="" alt="ภาพหลักฐาน" />
           <div id="proofImageFallback" class="proof-fallback" style="display: none;">
-            <p>ไม่สามารถแสดงภาพตัวอย่างโดยตรงได้ (อาจติดสิทธิ์การแชร์หรือรูปแบบลิงก์)</p>
-            <p>กรุณากดปุ่มด้านล่างเพื่อเปิดดูหลักฐานในแท็บใหม่</p>
+            <p>ไม่สามารถแสดงภาพตัวอย่างได้ กรุณาเปิดดูจากลิงก์ต้นฉบับ</p>
           </div>
         </div>
       </div>
       <div class="modal-footer">
         <a id="proofModalOpenLink" class="btn btn-gold" href="#" target="_blank" rel="noopener noreferrer">
-          ↗ เปิดรูปต้นฉบับในแท็บใหม่
+          เปิดรูปต้นฉบับ
         </a>
         <button id="proofModalCloseBtn" class="btn btn-secondary">ปิด</button>
       </div>
