@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=20261221-12" />
+  <link rel="stylesheet" href="styles.css?v=20261221-13" />
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 </head>
@@ -352,6 +352,7 @@
                   <th>อัปเดตล่าสุด</th>
                   <th class="text-center">หลักฐาน</th>
                   <th>หมายเหตุ</th>
+                  <th class="text-center">จัดการ</th>
                 </tr>
               </thead>
               <tbody id="vaultTableBody"></tbody>
@@ -762,6 +763,39 @@
     </div>
   </div>
 
+  <!-- Edit Item Price Modal -->
+  <div id="editPriceModal" class="modal-overlay" aria-hidden="true">
+    <div class="modal-dialog admin-login-dialog" role="dialog" aria-modal="true" aria-labelledby="editPriceTitle">
+      <div class="modal-header">
+        <div>
+          <h3 id="editPriceTitle">แก้ไขราคารับซื้อ / ราคาขาย</h3>
+          <p id="editPriceMeta" class="modal-meta"></p>
+        </div>
+        <button id="editPriceClose" class="modal-close" aria-label="ปิด">✕</button>
+      </div>
+      <form id="editPriceForm">
+        <div class="modal-body tx-modal-body">
+          <input type="hidden" id="editPriceItemId" />
+          <div class="tx-form-grid">
+            <label class="field-group">
+              <span>ราคารับซื้อ (GILL)</span>
+              <input type="number" id="editBuyPriceInput" class="input" placeholder="0 = สอบถาม" min="0" step="any" />
+            </label>
+            <label class="field-group">
+              <span>ราคาขาย (GILL)</span>
+              <input type="number" id="editSellPriceInput" class="input" placeholder="0 = สอบถาม" min="0" step="any" />
+            </label>
+          </div>
+          <p id="editPriceStatus" class="gxp-discord-status" style="margin-top: 10px;"></p>
+        </div>
+        <div class="modal-footer">
+          <button type="button" id="editPriceCancel" class="btn btn-secondary">ยกเลิก</button>
+          <button type="submit" id="btnSavePrice" class="btn btn-gold">บันทึกราคา</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- Image Proof Lightbox Modal -->
   <div id="proofModal" class="modal-overlay" aria-hidden="true">
     <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="proofModalTitle">
@@ -789,9 +823,9 @@
     </div>
   </div>
 
-  <script src="config.js?v=20261221-12"></script>
-  <script src="items-catalog.js?v=20261221-12"></script>
-  <script src="app.js?v=20261221-12"></script>
-  <script src="ocr-gxp.js?v=20261221-12"></script>
+  <script src="config.js?v=20261221-13"></script>
+  <script src="items-catalog.js?v=20261221-13"></script>
+  <script src="app.js?v=20261221-13"></script>
+  <script src="ocr-gxp.js?v=20261221-13"></script>
 </body>
 </html>

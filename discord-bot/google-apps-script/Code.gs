@@ -571,6 +571,13 @@ function doPost(e) {
         .setMimeType(ContentService.MimeType.JSON);
     }
 
+    if (data.action === "update_item_price") {
+      const result = handleUpdateItemPrice(data);
+      return ContentService
+        .createTextOutput(JSON.stringify(result))
+        .setMimeType(ContentService.MimeType.JSON);
+    }
+
     return ContentService
       .createTextOutput(JSON.stringify({ ok: false, error: "Unknown action" }))
       .setMimeType(ContentService.MimeType.JSON);
@@ -779,6 +786,29 @@ function handleSendVaultTable(data) {
   }
 
   return { ok: true, discordSent: true };
+}
+
+function handleUpdateItemPrice(data) {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const sheet = ss.getSheetByName(CONFIG.SHEETS.ITEMS);
+  if (!sheet) throw new Error(`ไม่พบแท็บ ${CONFIG.SHEETS.ITEMS}`);
+
+  const itemId = String(data.itemId || "").trim();
+  const buyPrice = Math.abs(parseNum(data.buyPrice));
+  const sellPrice = Math.abs(parseNum(data.sellPrice));
+  if (!itemId) throw new Error("ไม่พบรหัสไอเทม");
+
+  const lastRow = sheet.getLastRow();
+  if (lastRow < 2) throw new Error("ไม่มีข้อมูลไอเทมในชีต");
+
+  const ids = sheet.getRange(2, 1, lastRow - 1, 1).getValues().flat();
+  const idx = ids.findIndex((id) => String(id).trim() === itemId);
+  if (idx === -1) throw new Error(`ไม่พบรหัส ${itemId} ในแท็บ Items`);
+
+  const targetRow = idx + 2;
+  sheet.getRange(targetRow, 10, 1, 2).setValues([[buyPrice || "", sellPrice || ""]]);
+
+  return { ok: true, itemId, buyPrice, sellPrice };
 }
 
 function handleSaveGxpRewards(data) {

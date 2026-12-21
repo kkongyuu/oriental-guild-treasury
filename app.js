@@ -886,7 +886,7 @@
 
     const tbody = $("vaultTableBody");
     if (!filtered.length) {
-      tbody.innerHTML = `<tr><td colspan="11" class="empty-cell">ไม่พบรายการไอเทม</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="12" class="empty-cell">ไม่พบรายการไอเทม</td></tr>`;
       return;
     }
 
@@ -903,6 +903,13 @@
         <td class="num">${escapeHtml(item.UpdatedDate)}</td>
         <td class="text-center">${renderProofButton(item.ProofURL, `${item.ItemID}: ${item.ItemName}`, `จำนวน ${item.Quantity} • ผู้ถือครอง: ${item.Holder}`)}</td>
         <td>${escapeHtml(item.Note || "-")}</td>
+        <td class="text-center">
+          <button class="btn btn-sm btn-secondary btn-edit-price"
+            data-item-id="${escapeHtml(item.ItemID)}"
+            data-item-name="${escapeHtml(item.ItemName)}"
+            data-buy-price="${item.BuyPrice || ""}"
+            data-sell-price="${item.SellPrice || ""}">แก้ราคา</button>
+        </td>
       </tr>
     `).join("");
   }
@@ -1655,6 +1662,77 @@
     }
   }
 
+  // ---------- Edit Item Price Modal ----------
+  function openEditPriceModal(itemId, itemName, buyPrice, sellPrice) {
+    const modal = $("editPriceModal");
+    if (!modal) return;
+    $("editPriceItemId").value = itemId;
+    $("editPriceMeta").textContent = `${itemId} • ${itemName}`;
+    $("editBuyPriceInput").value = buyPrice || "";
+    $("editSellPriceInput").value = sellPrice || "";
+    const st = $("editPriceStatus");
+    if (st) { st.textContent = ""; st.className = "gxp-discord-status"; }
+    modal.classList.add("open");
+    modal.setAttribute("aria-hidden", "false");
+    setTimeout(() => { $("editBuyPriceInput").focus(); }, 60);
+  }
+
+  function closeEditPriceModal() {
+    const modal = $("editPriceModal");
+    if (!modal) return;
+    modal.classList.remove("open");
+    modal.setAttribute("aria-hidden", "true");
+  }
+
+  async function submitEditPrice(e) {
+    e.preventDefault();
+    const statusEl = $("editPriceStatus");
+    const btn = $("btnSavePrice");
+    const scriptUrl = String(CFG.appsScriptUrl || "").trim();
+
+    if (!scriptUrl || !scriptUrl.startsWith("https://script.google.com/")) {
+      statusEl.className = "gxp-discord-status err";
+      statusEl.textContent = "ยังไม่ได้ตั้งค่า appsScriptUrl ใน config.js";
+      return;
+    }
+
+    const itemId = $("editPriceItemId").value;
+    const buyPrice = parseNumber($("editBuyPriceInput").value);
+    const sellPrice = parseNumber($("editSellPriceInput").value);
+
+    const orig = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = "กำลังบันทึก...";
+    statusEl.className = "gxp-discord-status";
+    statusEl.textContent = "กำลังอัปเดตราคาใน Google Sheets...";
+
+    try {
+      const res = await fetch(scriptUrl, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify({ action: "update_item_price", itemId, buyPrice, sellPrice }),
+        redirect: "follow"
+      });
+      const text = await res.text();
+      let json;
+      try { json = JSON.parse(text); } catch (_) { json = { ok: res.ok }; }
+      if (!json.ok) throw new Error(json.error || `HTTP ${res.status}`);
+
+      statusEl.className = "gxp-discord-status ok";
+      statusEl.textContent = "อัปเดตราคาเรียบร้อยแล้ว";
+      setTimeout(() => {
+        closeEditPriceModal();
+        loadAllData();
+      }, 500);
+    } catch (err) {
+      statusEl.className = "gxp-discord-status err";
+      statusEl.textContent = `อัปเดตไม่สำเร็จ: ${err.message || err}`;
+    } finally {
+      btn.disabled = false;
+      btn.textContent = orig;
+    }
+  }
+
   function bindEvents() {
     document.querySelectorAll(".nav-tab").forEach((btn) => {
       btn.addEventListener("click", () => switchTab(btn.dataset.tab));
@@ -1700,10 +1778,25 @@
     $("duesStatusFilter").addEventListener("change", renderDues);
 
     document.addEventListener("click", (e) => {
-      const btn = e.target.closest(".btn-proof");
-      if (!btn) return;
-      openProofModal(btn.dataset.proofUrl, btn.dataset.proofTitle, btn.dataset.proofMeta);
+      const proofBtn = e.target.closest(".btn-proof");
+      if (proofBtn) {
+        openProofModal(proofBtn.dataset.proofUrl, proofBtn.dataset.proofTitle, proofBtn.dataset.proofMeta);
+        return;
+      }
+      const priceBtn = e.target.closest(".btn-edit-price");
+      if (priceBtn) {
+        openEditPriceModal(priceBtn.dataset.itemId, priceBtn.dataset.itemName, priceBtn.dataset.buyPrice, priceBtn.dataset.sellPrice);
+      }
     });
+
+    if ($("editPriceClose")) $("editPriceClose").addEventListener("click", closeEditPriceModal);
+    if ($("editPriceCancel")) $("editPriceCancel").addEventListener("click", closeEditPriceModal);
+    if ($("editPriceModal")) {
+      $("editPriceModal").addEventListener("click", (e) => {
+        if (e.target === $("editPriceModal")) closeEditPriceModal();
+      });
+    }
+    if ($("editPriceForm")) $("editPriceForm").addEventListener("submit", submitEditPrice);
 
     $("proofModalClose").addEventListener("click", closeProofModal);
     $("proofModalCloseBtn").addEventListener("click", closeProofModal);
@@ -1813,6 +1906,7 @@
         closeTxModal();
         closeItemModal();
         closeAdminLoginModal();
+        closeEditPriceModal();
       }
     });
   }
