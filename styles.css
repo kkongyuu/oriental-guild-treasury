@@ -1289,100 +1289,110 @@ body.admin-unlocked .public-only {
   margin-bottom: 20px;
 }
 
-/* ================= NPC SHOPKEEPER DIALOGUE BANNER ================= */
-.npc-shopkeeper-banner {
+/* ================= FLOATING NPC PARTNER WIDGET ================= */
+.npc-partner {
+  position: fixed;
+  right: 20px;
+  bottom: 18px;
+  z-index: 60;
   display: flex;
-  align-items: center;
-  gap: 20px;
-  padding: 14px 22px 0 18px;
-  margin-bottom: 18px;
-  border-radius: var(--radius);
-  background: linear-gradient(135deg, rgba(24, 34, 62, 0.92) 0%, rgba(45, 22, 46, 0.84) 55%, rgba(16, 24, 43, 0.92) 100%);
-  border: 1px solid var(--border-strong);
-  box-shadow: var(--shadow), inset 0 1px 0 rgba(253, 230, 138, 0.22);
-  overflow: hidden;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 10px;
+  pointer-events: none;
 }
 
-.npc-bird-wrap {
-  width: 112px;
-  height: 118px;
-  flex-shrink: 0;
+.npc-bubble {
+  pointer-events: auto;
+  max-width: 280px;
+  padding: 12px 14px;
+  border-radius: 16px 16px 4px 16px;
+  background: rgba(13, 20, 38, 0.94);
+  border: 1px solid var(--border-strong);
+  backdrop-filter: blur(14px);
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.55), 0 0 20px rgba(245, 185, 66, 0.16);
+  animation: fadeIn 0.2s ease;
+}
+
+.npc-bubble.hidden {
+  display: none;
+}
+
+.npc-bubble-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.npc-speaker-tag {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: #111827;
+  background: linear-gradient(135deg, #fde68a, #f5b942);
+  padding: 2px 9px;
+  border-radius: 999px;
+}
+
+.npc-bubble-close {
+  background: none;
+  border: none;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  cursor: pointer;
+  padding: 2px 4px;
+}
+.npc-bubble-close:hover { color: #fff; }
+
+.npc-bubble-text {
+  font-size: 0.86rem;
+  font-weight: 500;
+  color: #fef3c7;
+  line-height: 1.48;
+}
+
+.npc-partner-btn {
+  pointer-events: auto;
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  border: 2px solid rgba(245, 185, 66, 0.65);
+  background: radial-gradient(circle at 50% 45%, rgba(45, 28, 56, 0.92), rgba(10, 15, 28, 0.95));
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.6), 0 0 24px rgba(245, 185, 66, 0.3);
+  cursor: pointer;
+  padding: 6px;
+  overflow: hidden;
   display: flex;
   align-items: flex-end;
   justify-content: center;
+  animation: npcFloat 3.4s ease-in-out infinite;
+  transition: transform 0.2s ease, border-color 0.2s ease;
 }
 
-.npc-bird-img {
+.npc-partner-btn:hover {
+  border-color: #fde68a;
+  transform: scale(1.08);
+}
+
+.npc-partner-img {
   width: 100%;
   height: 100%;
   object-fit: contain;
   object-position: bottom center;
-  filter: drop-shadow(0 6px 16px rgba(245, 185, 66, 0.32));
-  transition: transform 0.25s ease;
+  display: block;
 }
 
-.npc-shopkeeper-banner:hover .npc-bird-img {
-  transform: translateY(-3px) scale(1.04);
-}
-
-.npc-dialogue-box {
-  flex: 1;
-  padding: 12px 18px 16px;
-  margin-bottom: 14px;
-  border-radius: var(--radius-sm);
-  background: rgba(8, 12, 22, 0.62);
-  border: 1px solid rgba(245, 185, 66, 0.28);
-  position: relative;
-}
-
-.npc-speaker-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-bottom: 6px;
-  flex-wrap: wrap;
-}
-
-.npc-speaker-tag {
-  font-size: 0.78rem;
-  font-weight: 600;
-  color: #111827;
-  background: linear-gradient(135deg, #fde68a, #f5b942);
-  padding: 2px 10px;
-  border-radius: 999px;
-}
-
-.npc-open-dot {
-  font-size: 0.76rem;
-  color: #86efac;
-  font-weight: 500;
-}
-
-.npc-quote {
-  font-size: 1.05rem;
-  font-weight: 500;
-  color: #fef3c7;
-  line-height: 1.5;
+@keyframes npcFloat {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-7px); }
 }
 
 @media (max-width: 640px) {
-  .npc-shopkeeper-banner {
-    flex-direction: column;
-    text-align: center;
-    padding: 14px 16px 16px;
-    gap: 10px;
-  }
-  .npc-bird-wrap {
-    width: 96px;
-    height: 100px;
-  }
-  .npc-dialogue-box {
-    margin-bottom: 0;
-    width: 100%;
-  }
-  .npc-speaker-row {
-    justify-content: center;
-  }
+  .npc-partner { right: 12px; bottom: 12px; }
+  .npc-partner-btn { width: 74px; height: 74px; }
+  .npc-bubble { max-width: 230px; padding: 10px 12px; }
+  .npc-bubble-text { font-size: 0.8rem; }
 }
 
 .shop-toolbar-top {

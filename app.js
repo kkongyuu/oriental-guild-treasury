@@ -1798,6 +1798,31 @@
     }
     if ($("editPriceForm")) $("editPriceForm").addEventListener("submit", submitEditPrice);
 
+    // Floating NPC Partner toggle & lines
+    const npcBtn = $("npcPartnerBtn");
+    const npcBubble = $("npcBubble");
+    const npcClose = $("npcBubbleClose");
+    const npcText = $("npcBubbleText");
+    const npcLines = [
+      "“ไม่ถูก ไม่ดี ไม่ขาย ให้ไปเลยจ้า วันนี้วันเดียว เฉพาะ Oriental นะจ๊ะ”",
+      "“ของดีจากคลัง Oriental ทุกชิ้น สนใจทักเหรัญญิกในกิลด์ได้เลยจ้า~”",
+      "“ราคาพิเศษเฉพาะคนกันเองในกิลด์ Oriental เท่านั้นนะจ๊ะ!”"
+    ];
+    let npcLineIdx = 0;
+    if (npcBtn && npcBubble) {
+      npcBtn.addEventListener("click", () => {
+        if (npcBubble.classList.contains("hidden")) {
+          npcBubble.classList.remove("hidden");
+        } else {
+          npcLineIdx = (npcLineIdx + 1) % npcLines.length;
+          if (npcText) npcText.textContent = npcLines[npcLineIdx];
+        }
+      });
+    }
+    if (npcClose && npcBubble) {
+      npcClose.addEventListener("click", () => npcBubble.classList.add("hidden"));
+    }
+
     $("proofModalClose").addEventListener("click", closeProofModal);
     $("proofModalCloseBtn").addEventListener("click", closeProofModal);
     $("proofModal").addEventListener("click", (e) => {
