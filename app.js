@@ -5,8 +5,8 @@
     guildName: "Oriental",
     guildSubtitle: "12 Tails Online • Server Tailsx",
     treasurerName: "เหรัญญิกกิลด์",
-    currencyUnit: "Jill",
-    currencySymbol: "J",
+    currencyUnit: "GILL",
+    currencySymbol: "G",
     googleSheetId: "",
     sheets: { transactions: "Transactions", items: "Items", dues: "Dues" },
     auditRules: []
@@ -35,7 +35,7 @@
       { Member: "ไบซันเหล็ก", Role: "รองหัวหน้า", MonthlyTarget: 50000, PaidThisMonth: 50000, Status: "จ่ายแล้ว", LastPaidDate: "2026-12-14", Note: "" },
       { Member: "แมวเงา", Role: "สมาชิก", MonthlyTarget: 50000, PaidThisMonth: 50000, Status: "จ่ายแล้ว", LastPaidDate: "2026-12-05", Note: "" },
       { Member: "แกะน้อยใจดี", Role: "สมาชิก", MonthlyTarget: 50000, PaidThisMonth: 50000, Status: "จ่ายแล้ว", LastPaidDate: "2026-12-07", Note: "" },
-      { Member: "กวิ้นนักประดิษฐ์", Role: "สมาชิก", MonthlyTarget: 50000, PaidThisMonth: 25000, Status: "ค้างบางส่วน", LastPaidDate: "2026-12-10", Note: "ค้าง 25,000 Jill" },
+      { Member: "กวิ้นนักประดิษฐ์", Role: "สมาชิก", MonthlyTarget: 50000, PaidThisMonth: 25000, Status: "ค้างบางส่วน", LastPaidDate: "2026-12-10", Note: "ค้าง 25,000 GILL" },
       { Member: "กระต่ายสายลม", Role: "สมาชิก", MonthlyTarget: 50000, PaidThisMonth: 0, Status: "ยังไม่จ่าย", LastPaidDate: "", Note: "เลื่อนปลายเดือน" }
     ]
   };

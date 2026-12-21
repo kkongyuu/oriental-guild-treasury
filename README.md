@@ -51,7 +51,7 @@ window.GUILD_CONFIG = {
   guildName: "ชื่อกิลด์ของคุณ",
   guildSubtitle: "12 Tails Online • Server Tailsx",
   treasurerName: "ชื่อตัวละครเหรัญญิก",
-  currencyUnit: "Jill",
+  currencyUnit: "GILL",
   googleSheetId: "วาง_SHEET_ID_ของคุณที่นี่",
   ...
 };

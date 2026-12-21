@@ -2,8 +2,8 @@ window.GUILD_CONFIG = {
   guildName: "Oriental",
   guildSubtitle: "12 Tails Online • Server Tailsx",
   treasurerName: "เหรัญญิกกิลด์",
-  currencyUnit: "Jill",
-  currencySymbol: "J",
+  currencyUnit: "GILL",
+  currencySymbol: "G",
 
   // ใส่ Google Sheet ID จาก URL: https://docs.google.com/spreadsheets/d/<SHEET_ID>/edit
   googleSheetId: "",
@@ -17,7 +17,7 @@ window.GUILD_CONFIG = {
   auditRules: [
     "ทุกรายการรับ-จ่ายต้องระบุวันที่ ผู้ทำรายการ และแนบภาพหลักฐานการเทรดหรือคลังในเกม",
     "สมาชิกกิลด์สามารถตรวจสอบข้อมูลดิบและประวัติการแก้ไขย้อนหลังผ่าน Google Sheets ได้ตลอดเวลา",
-    "การเบิกเงินกองกลางเกิน 100,000 Jill ต้องได้รับการอนุมัติจากหัวหน้ากิลด์หรือรองหัวหน้ากิลด์",
+    "การเบิกเงินกองกลางเกิน 100,000 GILL ต้องได้รับการอนุมัติจากหัวหน้ากิลด์หรือรองหัวหน้ากิลด์",
     "สรุปยอดเงินคงเหลือและรายการไอเทมกองกลางเป็นประจำทุกสัปดาห์"
   ]
 };
