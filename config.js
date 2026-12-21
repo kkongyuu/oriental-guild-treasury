@@ -14,6 +14,23 @@ window.GUILD_CONFIG = {
   // รหัสผ่านสำหรับปลดล็อกเมนูเหรัญญิก (ค่าเริ่มต้น 1-9: "123456789")
   adminPasscode: "123456789",
 
+  // จับคู่ชื่อภาษาไทยในชีตกับชื่อไอเทมในฐานข้อมูล 12 หาง (ไม่ต้องแก้ชื่อใน Google Sheets)
+  itemAliases: {
+    "น้ำผึ้ง": "Royal Honey",
+    "แร่เนเม": "Meteorite",
+    "แร่ไฟ": "Embrin Ore",
+    "แร่ลม": "Suntide",
+    "แร่น้ำ": "Blue Crystal",
+    "แร่ดิน": "Sand Orb",
+    "แร่มืด": "Dark Crystal",
+    "แร่แสง": "Clear Crystal",
+    "แร่เหล็ก": "Iron Ore",
+    "แร่เงิน": "Silver Ore",
+    "แร่ทอง": "Gold Ore",
+    "แร่ทองแดง": "Copper Ore",
+    "หินตีบวก": "Rune Stone"
+  },
+
   sheets: {
     transactions: "Transactions",
     items: "Items",

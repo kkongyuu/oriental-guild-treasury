@@ -422,10 +422,11 @@
   }
 
   // ---------- Public Shopping Mall (Stacked Inventory from Items Log) ----------
-  function computeStackedShopItems() {
+  function computeStackedShopItems(extraItems) {
     const map = new Map();
+    const sourceRows = extraItems ? [...state.items, ...extraItems] : state.items;
 
-    state.items.forEach((row) => {
+    sourceRows.forEach((row) => {
       const displayName = String(row.ItemName || "").trim();
       if (!displayName || displayName === "-") return;
       const key = displayName.toLowerCase().replace(/\s+/g, " ");
@@ -484,6 +485,34 @@
     });
   }
 
+  function findCatalogIcon(itemName) {
+    const catalog = window.ITEMS_CATALOG;
+    if (!Array.isArray(catalog) || !itemName) return "";
+    const raw = String(itemName).trim();
+    const norm = (s) => String(s || "").toLowerCase().replace(/[_\s\-]+/g, "").trim();
+
+    // 1. เช็กตารางจับคู่ชื่อไทย -> ชื่อในฐานข้อมูล (CFG.itemAliases)
+    const aliases = CFG.itemAliases || {};
+    let lookupName = raw;
+    for (const [thKey, enVal] of Object.entries(aliases)) {
+      if (norm(raw) === norm(thKey) || raw.toLowerCase().includes(thKey.toLowerCase())) {
+        lookupName = enVal;
+        break;
+      }
+    }
+
+    const target = norm(lookupName);
+    if (!target) return "";
+
+    // 2. หาแบบตรงชื่อเป๊ะ
+    const exact = catalog.find((c) => c.icon && norm(c.name) === target);
+    if (exact) return exact.icon;
+
+    // 3. หาแบบมีคำตรงกันบางส่วน
+    const partial = catalog.find((c) => c.icon && (norm(c.name).includes(target) || target.includes(norm(c.name))));
+    return partial ? partial.icon : "";
+  }
+
   function renderShop() {
     const grid = $("shopGrid");
     if (!grid) return;
@@ -535,8 +564,9 @@
     }
 
     grid.innerHTML = filtered.map((item) => {
-      const hasProof = Boolean(item.ProofURL);
-      const imgSrc = hasProof ? toDisplayImageUrl(item.ProofURL) : "assets/vault-reliquary.jpg";
+      const resolvedProof = item.ProofURL || findCatalogIcon(item.ItemName);
+      const hasProof = Boolean(resolvedProof);
+      const imgSrc = hasProof ? toDisplayImageUrl(resolvedProof) : "assets/vault-reliquary.jpg";
       const buyText = item.BuyPrice > 0 ? formatMoney(item.BuyPrice) : "สอบถาม";
       const sellText = item.SellPrice > 0 ? formatMoney(item.SellPrice) : "สอบถาม";
 
@@ -547,7 +577,7 @@
       return `
         <article class="shop-card">
           <div class="shop-card-media ${hasProof ? "is-clickable btn-proof" : ""}"
-            ${hasProof ? `data-proof-url="${escapeHtml(item.ProofURL)}" data-proof-title="${escapeHtml(item.ItemName)}" data-proof-meta="คงเหลือ ${item.remainingQty} • ขายแล้ว ${item.soldQty} • รับซื้อ ${escapeHtml(buyText)} • ขาย ${escapeHtml(sellText)}"` : ""}>
+            ${hasProof ? `data-proof-url="${escapeHtml(resolvedProof)}" data-proof-title="${escapeHtml(item.ItemName)}" data-proof-meta="คงเหลือ ${item.remainingQty} • ขายแล้ว ${item.soldQty} • รับซื้อ ${escapeHtml(buyText)} • ขาย ${escapeHtml(sellText)}"` : ""}>
             <img src="${escapeHtml(imgSrc)}" alt="${escapeHtml(item.ItemName)}" loading="lazy" onerror="this.src='assets/vault-reliquary.jpg'" />
             <div class="shop-card-badges">
               <span class="shop-cat-tag">${escapeHtml(item.Category)}</span>
@@ -1222,32 +1252,63 @@
     if (!dd) return;
 
     const stacked = computeStackedShopItems();
+    const catalog = Array.isArray(window.ITEMS_CATALOG) ? window.ITEMS_CATALOG : [];
     const q = String(query || "").trim().toLowerCase();
+
+    // รวมรายการในคลังกิลด์ (ขึ้นก่อน) + ฐานข้อมูลไอเทม 12 หางทั้งหมด (ไม่ซ้ำชื่อ)
+    const seen = new Set();
+    const combined = [];
+
+    stacked.forEach((item) => {
+      const k = item.ItemName.toLowerCase().replace(/\s+/g, " ");
+      seen.add(k);
+      combined.push({
+        name: item.ItemName,
+        category: item.Category,
+        buyPrice: item.BuyPrice || "",
+        sellPrice: item.SellPrice || "",
+        proof: item.ProofURL || findCatalogIcon(item.ItemName),
+        meta: `ในคลัง • คงเหลือ ${item.remainingQty} • รับซื้อ ${item.BuyPrice > 0 ? formatMoney(item.BuyPrice) : "-"} / ขาย ${item.SellPrice > 0 ? formatMoney(item.SellPrice) : "-"}`
+      });
+    });
+
+    catalog.forEach((c) => {
+      const k = String(c.name || "").toLowerCase().replace(/\s+/g, " ");
+      if (!k || seen.has(k)) return;
+      seen.add(k);
+      combined.push({
+        name: c.name,
+        category: c.category || "วัตถุดิบ",
+        buyPrice: "",
+        sellPrice: "",
+        proof: c.icon || "",
+        meta: `ฐานข้อมูล 12 หาง • ${c.category || "วัตถุดิบ"}`
+      });
+    });
+
     const matches = q
-      ? stacked.filter((i) => `${i.ItemName} ${i.Category}`.toLowerCase().includes(q))
-      : stacked;
+      ? combined.filter((i) => `${i.name} ${i.category}`.toLowerCase().includes(q))
+      : combined;
 
     if (!matches.length) {
-      dd.innerHTML = `<div class="item-picker-empty">${q ? `ไม่พบ "${escapeHtml(q)}" — พิมพ์ต่อเพื่อสร้างไอเทมใหม่ได้เลย` : "ยังไม่มีรายการไอเทมในระบบ"}</div>`;
+      dd.innerHTML = `<div class="item-picker-empty">${q ? `ไม่พบ "${escapeHtml(q)}" — พิมพ์ต่อเพื่อสร้างไอเทมใหม่ได้เลย` : "ยังไม่มีรายการไอเทม"}</div>`;
       dd.style.display = "block";
       return;
     }
 
-    dd.innerHTML = matches.slice(0, 20).map((item) => {
-      const thumb = item.ProofURL ? toDisplayImageUrl(item.ProofURL) : "assets/vault-reliquary.jpg";
-      const buyTxt = item.BuyPrice > 0 ? formatMoney(item.BuyPrice) : "-";
-      const sellTxt = item.SellPrice > 0 ? formatMoney(item.SellPrice) : "-";
+    dd.innerHTML = matches.slice(0, 30).map((item) => {
+      const thumb = item.proof ? toDisplayImageUrl(item.proof) : "assets/vault-reliquary.jpg";
       return `
         <div class="item-picker-option"
-          data-pick-name="${escapeHtml(item.ItemName)}"
-          data-pick-cat="${escapeHtml(item.Category)}"
-          data-pick-buy="${item.BuyPrice || ""}"
-          data-pick-sell="${item.SellPrice || ""}"
-          data-pick-proof="${escapeHtml(item.ProofURL || "")}">
-          <img src="${escapeHtml(thumb)}" alt="" class="item-picker-thumb" onerror="this.src='assets/vault-reliquary.jpg'" />
+          data-pick-name="${escapeHtml(item.name)}"
+          data-pick-cat="${escapeHtml(item.category)}"
+          data-pick-buy="${item.buyPrice}"
+          data-pick-sell="${item.sellPrice}"
+          data-pick-proof="${escapeHtml(item.proof)}">
+          <img src="${escapeHtml(thumb)}" alt="" class="item-picker-thumb" loading="lazy" onerror="this.src='assets/vault-reliquary.jpg'" />
           <div class="item-picker-info">
-            <div class="item-picker-name">${escapeHtml(item.ItemName)}</div>
-            <div class="item-picker-meta">${escapeHtml(item.Category)} • คงเหลือ ${item.remainingQty} • รับซื้อ ${escapeHtml(buyTxt)} / ขาย ${escapeHtml(sellTxt)}</div>
+            <div class="item-picker-name">${escapeHtml(item.name)}</div>
+            <div class="item-picker-meta">${escapeHtml(item.meta)}</div>
           </div>
         </div>
       `;
@@ -1268,6 +1329,174 @@
       $("itemProofPreviewWrap").style.display = "flex";
     } catch (err) {
       console.error(err);
+    }
+  }
+
+  // ---------- Render Dark-Gold Vault Summary Table JPEG for Discord ----------
+  function buildVaultTableBase64(extraNewItem) {
+    const stacked = computeStackedShopItems(extraNewItem ? [extraNewItem] : null);
+    if (!stacked.length) return "";
+
+    stacked.sort((a, b) => (b.remainingQty > 0 ? 1 : 0) - (a.remainingQty > 0 ? 1 : 0) || b.remainingQty - a.remainingQty);
+
+    const scale = 1.5;
+    const width = 1040;
+    const padX = 32;
+    const headerH = 92;
+    const thH = 42;
+    const rowH = 40;
+    const footerH = 54;
+    const height = headerH + thH + stacked.length * rowH + footerH;
+
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(width * scale);
+    canvas.height = Math.round(height * scale);
+    const ctx = canvas.getContext("2d");
+    ctx.scale(scale, scale);
+
+    // พื้นหลังกรมเข้มสไตล์ Oriental
+    ctx.fillStyle = "#0b1120";
+    ctx.fillRect(0, 0, width, height);
+
+    // กรอบทอง
+    ctx.strokeStyle = "rgba(245, 185, 66, 0.5)";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(12, 12, width - 24, height - 24);
+
+    const totalRem = stacked.reduce((s, i) => s + i.remainingQty, 0);
+    const totalSold = stacked.reduce((s, i) => s + i.soldQty, 0);
+
+    // หัวเรื่อง
+    ctx.fillStyle = "#fde68a";
+    ctx.font = "700 24px Prompt, sans-serif";
+    ctx.textAlign = "left";
+    ctx.fillText(`สรุปคลังไอเทมกิลด์ ${CFG.guildName || "Oriental"}`, padX, 50);
+
+    ctx.fillStyle = "#9aa9c4";
+    ctx.font = "400 14px Prompt, sans-serif";
+    ctx.fillText(`ทั้งหมด ${stacked.length} รายการ  •  คงเหลือรวม ${totalRem.toLocaleString("th-TH")} ชิ้น  •  ขายแล้วรวม ${totalSold.toLocaleString("th-TH")} ชิ้น`, padX, 74);
+
+    ctx.textAlign = "right";
+    ctx.fillStyle = "#f5b942";
+    ctx.font = "500 13px Prompt, sans-serif";
+    ctx.fillText(`อัปเดต ${new Date().toLocaleDateString("th-TH")}`, width - padX, 50);
+
+    const tableW = width - padX * 2;
+    const cols = [
+      { label: "#", w: 46, align: "center" },
+      { label: "ชื่อไอเทม", w: 250, align: "left" },
+      { label: "หมวดหมู่", w: 115, align: "center" },
+      { label: "คงเหลือ", w: 92, align: "right" },
+      { label: "ขายแล้ว", w: 92, align: "right" },
+      { label: "ราคารับซื้อ", w: 138, align: "right" },
+      { label: "ราคาขาย", w: 138, align: "right" },
+      { label: "สถานะ", w: tableW - 871, align: "center" }
+    ];
+
+    let y = headerH;
+
+    // หัวตาราง
+    ctx.fillStyle = "#162036";
+    ctx.fillRect(padX, y, tableW, thH);
+    ctx.strokeStyle = "rgba(245, 185, 66, 0.35)";
+    ctx.lineWidth = 1;
+    ctx.strokeRect(padX, y, tableW, thH);
+
+    ctx.fillStyle = "#fde68a";
+    ctx.font = "600 14px Prompt, sans-serif";
+    let cx = padX;
+    cols.forEach((col) => {
+      ctx.textAlign = col.align;
+      const tx = col.align === "left" ? cx + 12 : (col.align === "right" ? cx + col.w - 12 : cx + col.w / 2);
+      ctx.fillText(col.label, tx, y + 26);
+      cx += col.w;
+    });
+
+    y += thH;
+
+    stacked.forEach((item, idx) => {
+      ctx.fillStyle = idx % 2 === 0 ? "#10182b" : "#131d33";
+      ctx.fillRect(padX, y, tableW, rowH);
+      ctx.strokeStyle = "rgba(245, 185, 66, 0.12)";
+      ctx.beginPath();
+      ctx.moveTo(padX, y + rowH);
+      ctx.lineTo(padX + tableW, y + rowH);
+      ctx.stroke();
+
+      const vals = [
+        `${idx + 1}`,
+        item.ItemName,
+        item.Category,
+        item.remainingQty.toLocaleString("th-TH"),
+        item.soldQty.toLocaleString("th-TH"),
+        item.BuyPrice > 0 ? formatMoney(item.BuyPrice) : "-",
+        item.SellPrice > 0 ? formatMoney(item.SellPrice) : "-",
+        item.displayStatus
+      ];
+
+      let x = padX;
+      cols.forEach((col, i) => {
+        ctx.textAlign = col.align;
+        const tx = col.align === "left" ? x + 12 : (col.align === "right" ? x + col.w - 12 : x + col.w / 2);
+        if (i === 1) { ctx.fillStyle = "#ffffff"; ctx.font = "600 14px Prompt, sans-serif"; }
+        else if (i === 3) { ctx.fillStyle = "#4ade80"; ctx.font = "600 14px Prompt, sans-serif"; }
+        else if (i === 4) { ctx.fillStyle = "#7dd3fc"; ctx.font = "500 14px Prompt, sans-serif"; }
+        else if (i === 6) { ctx.fillStyle = "#fde68a"; ctx.font = "600 14px Prompt, sans-serif"; }
+        else if (i === 7) {
+          ctx.fillStyle = item.displayStatus === "พร้อมขาย" ? "#4ade80" : (item.displayStatus === "หมดชั่วคราว" ? "#fb7185" : "#fcd34d");
+          ctx.font = "600 13px Prompt, sans-serif";
+        } else {
+          ctx.fillStyle = "#cbd5e1";
+          ctx.font = "400 13.5px Prompt, sans-serif";
+        }
+        ctx.fillText(vals[i], tx, y + 25);
+        x += col.w;
+      });
+      y += rowH;
+    });
+
+    ctx.fillStyle = "#64748b";
+    ctx.font = "400 12px Prompt, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("Oriental Guild Vault • 12 Tails Online (Server Tailsx)", width / 2, height - 22);
+
+    return canvas.toDataURL("image/jpeg", 0.90);
+  }
+
+  async function sendVaultTableNow() {
+    const btn = $("btnSendVaultTable");
+    const scriptUrl = String(CFG.appsScriptUrl || "").trim();
+    if (!scriptUrl || !scriptUrl.startsWith("https://script.google.com/")) {
+      alert("ยังไม่ได้ตั้งค่า appsScriptUrl ใน config.js");
+      return;
+    }
+    const vaultTableBase64 = buildVaultTableBase64(null);
+    if (!vaultTableBase64) {
+      alert("ยังไม่มีรายการไอเทมในคลัง");
+      return;
+    }
+
+    const orig = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = "กำลังส่งตาราง...";
+    try {
+      const res = await fetch(scriptUrl, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify({ action: "send_vault_table", vaultTableBase64 }),
+        redirect: "follow"
+      });
+      const text = await res.text();
+      let json;
+      try { json = JSON.parse(text); } catch (_) { json = { ok: res.ok }; }
+      if (!json.ok) throw new Error(json.error || `HTTP ${res.status}`);
+      btn.textContent = "ส่งตารางเข้า Discord แล้ว";
+      setTimeout(() => { btn.textContent = orig; }, 2000);
+    } catch (err) {
+      alert(`ส่งไม่สำเร็จ: ${err.message || err}`);
+      btn.textContent = orig;
+    } finally {
+      btn.disabled = false;
     }
   }
 
@@ -1306,6 +1535,20 @@
     statusEl.textContent = "กำลังบันทึกไอเทมลง Google Sheets...";
 
     try {
+      const previewNewRow = {
+        ItemID: "NEW",
+        ItemName: itemName,
+        Category: category,
+        Quantity: quantity,
+        Holder: holder,
+        Status: status,
+        UpdatedDate: new Date().toISOString().slice(0, 10),
+        ProofURL: itemExistingProofUrl,
+        Note: note,
+        BuyPrice: buyPrice,
+        SellPrice: sellPrice
+      };
+
       const payload = {
         action: "add_item",
         itemName,
@@ -1318,7 +1561,8 @@
         note,
         sendDiscord,
         proofUrl: itemProofBase64 ? "" : itemExistingProofUrl,
-        proofBase64: itemProofBase64
+        proofBase64: itemProofBase64,
+        vaultTableBase64: sendDiscord ? buildVaultTableBase64(previewNewRow) : ""
       };
 
       const res = await fetch(scriptUrl, {
@@ -1438,6 +1682,7 @@
     if ($("txForm")) $("txForm").addEventListener("submit", submitQuickTransaction);
 
     // Quick Add Vault Item Modal events
+    if ($("btnSendVaultTable")) $("btnSendVaultTable").addEventListener("click", sendVaultTableNow);
     if ($("btnOpenItemModal")) $("btnOpenItemModal").addEventListener("click", openItemModal);
     if ($("itemModalClose")) $("itemModalClose").addEventListener("click", closeItemModal);
     if ($("itemModalCancel")) $("itemModalCancel").addEventListener("click", closeItemModal);

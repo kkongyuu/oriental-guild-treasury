@@ -35,6 +35,7 @@ function onOpen() {
     .addItem("ส่งรายการแถวที่เลือกเข้า Discord", "sendSelectedRowToDiscord")
     .addSeparator()
     .addItem("ส่งการ์ดสรุปยอดคลังเข้า Discord", "sendBalanceSummaryToDiscord")
+    .addItem("ส่งตารางสรุปคลังไอเทมเข้า Discord", "sendVaultSummaryToDiscord")
     .addItem("ส่งการ์ดอันดับผู้บริจาค (Top 10)", "sendTopDonorsToDiscord")
     .addItem("ส่งการ์ดสถานะค่าบำรุงรายเดือน", "sendDuesSummaryToDiscord")
     .addSeparator()
@@ -70,7 +71,7 @@ function onSheetEditNotify(e) {
     const sig = `IT_${row}_${values.join("|")}`;
     if (isDuplicateSend(sig)) return;
 
-    sendWebhook({ embeds: [buildItemEmbed(values)] });
+    sendWebhook({ embeds: [buildItemEmbed(values), buildVaultSummaryEmbed(e.source)] });
   }
 }
 
@@ -95,8 +96,8 @@ function sendSelectedRowToDiscord() {
     ss.toast("ส่งการ์ดรายการบัญชีเข้า Discord เรียบร้อยแล้ว", CONFIG.GUILD_NAME, 3);
   } else if (sheetName === CONFIG.SHEETS.ITEMS) {
     const values = sheet.getRange(row, 1, 1, 11).getValues()[0];
-    sendWebhook({ embeds: [buildItemEmbed(values)] });
-    ss.toast("ส่งการ์ดรายการไอเทมเข้า Discord เรียบร้อยแล้ว", CONFIG.GUILD_NAME, 3);
+    sendWebhook({ embeds: [buildItemEmbed(values), buildVaultSummaryEmbed(ss)] });
+    ss.toast("ส่งการ์ดรายการไอเทม + ตารางสรุปคลังเข้า Discord เรียบร้อยแล้ว", CONFIG.GUILD_NAME, 3);
   } else {
     SpreadsheetApp.getUi().alert(`คำสั่งนี้ใช้ได้เฉพาะในแท็บ ${CONFIG.SHEETS.TRANSACTIONS} หรือ ${CONFIG.SHEETS.ITEMS}`);
   }
@@ -107,6 +108,13 @@ function sendBalanceSummaryToDiscord() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   sendWebhook({ embeds: [buildBalanceEmbed(ss)] });
   ss.toast("ส่งการ์ดสรุปยอดคลังเข้า Discord เรียบร้อยแล้ว", CONFIG.GUILD_NAME, 3);
+}
+
+function sendVaultSummaryToDiscord() {
+  ensureWebhookConfigured();
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  sendWebhook({ embeds: [buildVaultSummaryEmbed(ss)] });
+  ss.toast("ส่งตารางสรุปคลังไอเทมเข้า Discord เรียบร้อยแล้ว", CONFIG.GUILD_NAME, 3);
 }
 
 function sendTopDonorsToDiscord() {
@@ -196,6 +204,58 @@ function buildTransactionEmbed(ss, values) {
   return embed;
 }
 
+function buildVaultSummaryEmbed(ss) {
+  const rows = readSheetObjects(ss, CONFIG.SHEETS.ITEMS);
+  const map = {};
+
+  rows.forEach((r) => {
+    const name = String(r.ItemName || "").trim();
+    if (!name || name === "-") return;
+    const key = name.toLowerCase().replace(/\s+/g, " ");
+    if (!map[key]) {
+      map[key] = { name, received: 0, sold: 0, borrowed: 0, reserved: 0, buyPrice: 0, sellPrice: 0 };
+    }
+    const agg = map[key];
+    const qty = Math.abs(parseNum(r.Quantity));
+    const st = String(r.Status || "พร้อมใช้").trim();
+    if (st === "ขายแล้ว" || st === "ขายออก") agg.sold += qty;
+    else if (st === "ยืมอยู่") agg.borrowed += qty;
+    else if (st === "จองแล้ว") agg.reserved += qty;
+    else agg.received += qty;
+
+    const bp = parseNum(r.BuyPrice);
+    const sp = parseNum(r.SellPrice);
+    if (bp > 0) agg.buyPrice = bp;
+    if (sp > 0) agg.sellPrice = sp;
+  });
+
+  const list = Object.values(map).map((a) => {
+    a.remaining = Math.max(0, a.received - a.sold - a.borrowed - a.reserved);
+    return a;
+  }).sort((a, b) => (b.remaining > 0 ? 1 : 0) - (a.remaining > 0 ? 1 : 0) || b.remaining - a.remaining);
+
+  const totalRem = list.reduce((s, a) => s + a.remaining, 0);
+  const totalSold = list.reduce((s, a) => s + a.sold, 0);
+
+  const lines = list.slice(0, 25).map((a, idx) => {
+    const pricePart = (a.buyPrice > 0 || a.sellPrice > 0)
+      ? ` | รับ ${a.buyPrice > 0 ? formatNum(a.buyPrice) : "-"} / ขาย ${a.sellPrice > 0 ? formatNum(a.sellPrice) : "-"}`
+      : "";
+    return `\`${String(idx + 1).padStart(2, "0")}.\` **${a.name}** — คงเหลือ **${formatNum(a.remaining)}** | ขายแล้ว **${formatNum(a.sold)}**${pricePart}`;
+  });
+
+  return {
+    author: baseAuthor(),
+    title: `✦ ตารางสรุปคลังไอเทมกิลด์ ${CONFIG.GUILD_NAME} (${list.length} รายการ)`,
+    description: (lines.length ? lines.join("\n") : "ยังไม่มีรายการไอเทมในคลัง") +
+      `\n──────────────────────────\nคงเหลือรวม **${formatNum(totalRem)}** ชิ้น  •  ขายแล้วรวม **${formatNum(totalSold)}** ชิ้น`,
+    color: 0xf5b942,
+    thumbnail: { url: ASSETS.RABBIT_MERCHANT },
+    footer: baseFooter("Oriental Guild Vault Summary"),
+    timestamp: new Date().toISOString()
+  };
+}
+
 function buildItemEmbed(values) {
   const [itemId, itemName, category, qtyVal, holder, status, updatedDate, proofUrl, note, buyPriceVal, sellPriceVal] = values;
   const dateText = updatedDate instanceof Date
@@ -235,6 +295,58 @@ function buildItemEmbed(values) {
   }
 
   return embed;
+}
+
+function buildVaultSummaryEmbed(ss) {
+  const rows = readSheetObjects(ss, CONFIG.SHEETS.ITEMS);
+  const map = {};
+
+  rows.forEach((r) => {
+    const name = String(r.ItemName || "").trim();
+    if (!name || name === "-") return;
+    const key = name.toLowerCase().replace(/\s+/g, " ");
+    if (!map[key]) {
+      map[key] = { name, received: 0, sold: 0, borrowed: 0, reserved: 0, buyPrice: 0, sellPrice: 0 };
+    }
+    const agg = map[key];
+    const qty = Math.abs(parseNum(r.Quantity));
+    const st = String(r.Status || "พร้อมใช้").trim();
+    if (st === "ขายแล้ว" || st === "ขายออก") agg.sold += qty;
+    else if (st === "ยืมอยู่") agg.borrowed += qty;
+    else if (st === "จองแล้ว") agg.reserved += qty;
+    else agg.received += qty;
+
+    const bp = parseNum(r.BuyPrice);
+    const sp = parseNum(r.SellPrice);
+    if (bp > 0) agg.buyPrice = bp;
+    if (sp > 0) agg.sellPrice = sp;
+  });
+
+  const list = Object.values(map).map((a) => {
+    a.remaining = Math.max(0, a.received - a.sold - a.borrowed - a.reserved);
+    return a;
+  }).sort((a, b) => (b.remaining > 0 ? 1 : 0) - (a.remaining > 0 ? 1 : 0) || b.remaining - a.remaining);
+
+  const totalRem = list.reduce((s, a) => s + a.remaining, 0);
+  const totalSold = list.reduce((s, a) => s + a.sold, 0);
+
+  const lines = list.slice(0, 25).map((a, idx) => {
+    const pricePart = (a.buyPrice > 0 || a.sellPrice > 0)
+      ? ` | รับ ${a.buyPrice > 0 ? formatNum(a.buyPrice) : "-"} / ขาย ${a.sellPrice > 0 ? formatNum(a.sellPrice) : "-"}`
+      : "";
+    return `\`${String(idx + 1).padStart(2, "0")}.\` **${a.name}** — คงเหลือ **${formatNum(a.remaining)}** | ขายแล้ว **${formatNum(a.sold)}**${pricePart}`;
+  });
+
+  return {
+    author: baseAuthor(),
+    title: `✦ ตารางสรุปคลังไอเทมกิลด์ ${CONFIG.GUILD_NAME} (${list.length} รายการ)`,
+    description: (lines.length ? lines.join("\n") : "ยังไม่มีรายการไอเทมในคลัง") +
+      `\n──────────────────────────\nคงเหลือรวม **${formatNum(totalRem)}** ชิ้น  •  ขายแล้วรวม **${formatNum(totalSold)}** ชิ้น`,
+    color: 0xf5b942,
+    thumbnail: { url: ASSETS.RABBIT_MERCHANT },
+    footer: baseFooter("Oriental Guild Vault Summary"),
+    timestamp: new Date().toISOString()
+  };
 }
 
 function buildBalanceEmbed(ss) {
@@ -452,6 +564,13 @@ function doPost(e) {
         .setMimeType(ContentService.MimeType.JSON);
     }
 
+    if (data.action === "send_vault_table") {
+      const result = handleSendVaultTable(data);
+      return ContentService
+        .createTextOutput(JSON.stringify(result))
+        .setMimeType(ContentService.MimeType.JSON);
+    }
+
     return ContentService
       .createTextOutput(JSON.stringify({ ok: false, error: "Unknown action" }))
       .setMimeType(ContentService.MimeType.JSON);
@@ -585,21 +704,34 @@ function handleAddItem(data) {
 
   let discordSent = false;
   if (data.sendDiscord && isWebhookConfigured()) {
-    const embed = buildItemEmbed(rowValues);
+    const itemEmbed = buildItemEmbed(rowValues);
+    const summaryEmbed = buildVaultSummaryEmbed(ss);
+    const multipart = {};
+    let fileIdx = 0;
+
+    if (proofBlob) {
+      itemEmbed.image = { url: `attachment://${proofBlob.getName()}` };
+      multipart[`files[${fileIdx++}]`] = proofBlob;
+    }
+
+    if (data.vaultTableBase64) {
+      const cleanTable = String(data.vaultTableBase64).replace(/^data:image\/\w+;base64,/, "");
+      const tableBlob = Utilities.newBlob(Utilities.base64Decode(cleanTable), "image/jpeg", `vault-summary-${today}.jpg`);
+      summaryEmbed.image = { url: `attachment://${tableBlob.getName()}` };
+      multipart[`files[${fileIdx++}]`] = tableBlob;
+    }
+
     const payloadObj = {
       username: `${CONFIG.GUILD_NAME} Guild Treasury`,
       avatar_url: ASSETS.CREST,
-      embeds: [embed]
+      embeds: [itemEmbed, summaryEmbed]
     };
 
-    if (proofBlob) {
-      embed.image = { url: `attachment://${proofBlob.getName()}` };
+    if (fileIdx > 0) {
+      multipart.payload_json = JSON.stringify(payloadObj);
       const hookRes = UrlFetchApp.fetch(CONFIG.DISCORD_WEBHOOK_URL, {
         method: "post",
-        payload: {
-          payload_json: JSON.stringify(payloadObj),
-          "files[0]": proofBlob
-        },
+        payload: multipart,
         muteHttpExceptions: true
       });
       if (hookRes.getResponseCode() >= 300) {
@@ -612,6 +744,41 @@ function handleAddItem(data) {
   }
 
   return { ok: true, itemId, proofUrl, discordSent };
+}
+
+function handleSendVaultTable(data) {
+  if (!isWebhookConfigured()) throw new Error("ยังไม่ได้ตั้งค่า DISCORD_WEBHOOK_URL");
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const today = Utilities.formatDate(new Date(), "Asia/Bangkok", "yyyy-MM-dd");
+  const summaryEmbed = buildVaultSummaryEmbed(ss);
+
+  const payloadObj = {
+    username: `${CONFIG.GUILD_NAME} Guild Treasury`,
+    avatar_url: ASSETS.CREST,
+    embeds: [summaryEmbed]
+  };
+
+  if (data && data.vaultTableBase64) {
+    const cleanTable = String(data.vaultTableBase64).replace(/^data:image\/\w+;base64,/, "");
+    const tableBlob = Utilities.newBlob(Utilities.base64Decode(cleanTable), "image/jpeg", `vault-summary-${today}.jpg`);
+    summaryEmbed.image = { url: `attachment://${tableBlob.getName()}` };
+
+    const hookRes = UrlFetchApp.fetch(CONFIG.DISCORD_WEBHOOK_URL, {
+      method: "post",
+      payload: {
+        payload_json: JSON.stringify(payloadObj),
+        "files[0]": tableBlob
+      },
+      muteHttpExceptions: true
+    });
+    if (hookRes.getResponseCode() >= 300) {
+      throw new Error(`Discord HTTP ${hookRes.getResponseCode()}`);
+    }
+  } else {
+    sendWebhook(payloadObj);
+  }
+
+  return { ok: true, discordSent: true };
 }
 
 function handleSaveGxpRewards(data) {

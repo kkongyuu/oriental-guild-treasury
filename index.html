@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=20261221-7" />
+  <link rel="stylesheet" href="styles.css?v=20261221-10" />
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 </head>
@@ -317,7 +317,10 @@
         <article class="card ornate-card">
           <div class="card-header card-header-wrap">
             <h2>รายการไอเทมในคลัง</h2>
-            <button id="btnOpenItemModal" class="btn btn-sm btn-gold">+ เพิ่มไอเทมเข้าคลัง</button>
+            <div class="gxp-export-actions">
+              <button id="btnSendVaultTable" class="btn btn-sm btn-secondary">ส่งตารางคลังเข้า Discord</button>
+              <button id="btnOpenItemModal" class="btn btn-sm btn-gold">+ เพิ่มไอเทมเข้าคลัง</button>
+            </div>
           </div>
           <div class="filters-bar">
             <input type="search" id="vaultSearch" class="input" placeholder="ค้นหาชื่อไอเทม, ผู้ถือครอง..." />
@@ -785,8 +788,9 @@
     </div>
   </div>
 
-  <script src="config.js?v=20261221-7"></script>
-  <script src="app.js?v=20261221-7"></script>
-  <script src="ocr-gxp.js?v=20261221-7"></script>
+  <script src="config.js?v=20261221-10"></script>
+  <script src="items-catalog.js?v=20261221-10"></script>
+  <script src="app.js?v=20261221-10"></script>
+  <script src="ocr-gxp.js?v=20261221-10"></script>
 </body>
 </html>
