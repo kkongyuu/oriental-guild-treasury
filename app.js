@@ -686,24 +686,33 @@
     }
 
     if (!visible.length) {
-      tbody.innerHTML = `<tr><td colspan="7" class="empty-cell">ยังไม่มีประวัติรายการ</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="6" class="empty-cell">ยังไม่มีประวัติรายการ</td></tr>`;
       return;
     }
 
-    tbody.innerHTML = visible.map((row) => `
-      <tr>
-        <td class="num">${escapeHtml(row.date || "-")}</td>
-        <td><span class="badge ${row.kind === "money" ? "badge-donate" : "badge-reserved"}">${escapeHtml(row.kindLabel)}</span></td>
-        <td><span class="badge ${row.badgeClass}">${escapeHtml(row.statusLabel)}</span></td>
-        <td>
-          <strong>${escapeHtml(row.title)}</strong>
-          <span class="sub-note">${escapeHtml(row.sub)}</span>
-        </td>
-        <td>${escapeHtml(row.member || "-")}</td>
-        <td class="text-right num">${row.amountHtml}</td>
-        <td class="text-center">${renderProofButton(row.proofUrl, row.proofTitle, row.proofMeta)}</td>
-      </tr>
-    `).join("");
+    tbody.innerHTML = visible.map((row) => {
+      const iconHtml = row.kind === "item"
+        ? `<img src="${escapeHtml(row.proofUrl ? toDisplayImageUrl(row.proofUrl) : "assets/vault-reliquary.jpg")}" alt="" class="log-item-thumb" loading="lazy" onerror="this.src='assets/vault-reliquary.jpg'" />`
+        : "";
+      return `
+        <tr>
+          <td class="num">${escapeHtml(row.date || "-")}</td>
+          <td><span class="badge ${row.kind === "money" ? "badge-donate" : "badge-reserved"}">${escapeHtml(row.kindLabel)}</span></td>
+          <td><span class="badge ${row.badgeClass}">${escapeHtml(row.statusLabel)}</span></td>
+          <td>
+            <div class="log-item-cell">
+              ${iconHtml}
+              <div>
+                <strong>${escapeHtml(row.title)}</strong>
+                <span class="sub-note">${escapeHtml(row.sub)}</span>
+              </div>
+            </div>
+          </td>
+          <td>${escapeHtml(row.member || "-")}</td>
+          <td class="text-right num">${row.amountHtml}</td>
+        </tr>
+      `;
+    }).join("");
   }
 
   // ---------- Admin Passcode Lock ----------
