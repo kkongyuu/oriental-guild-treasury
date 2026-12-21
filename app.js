@@ -54,6 +54,7 @@
   let txProofBase64 = "";
   let itemProofBase64 = "";
   let itemExistingProofUrl = "";
+  let editItemImgBase64 = "";
   let itemBatchQueue = [];
   let publicLogFilter = "all";
   let publicLogShowAll = false;
@@ -1019,7 +1020,8 @@
             data-item-id="${escapeHtml(item.ItemID)}"
             data-item-name="${escapeHtml(item.ItemName)}"
             data-buy-price="${item.BuyPrice || ""}"
-            data-sell-price="${item.SellPrice || ""}">แก้ราคา</button>
+            data-sell-price="${item.SellPrice || ""}"
+            data-proof-url="${escapeHtml(item.ProofURL || "")}">แก้ราคา / รูป</button>
         </td>
       </tr>
     `).join("");
@@ -1861,14 +1863,38 @@
     }
   }
 
-  // ---------- Edit Item Price Modal ----------
-  function openEditPriceModal(itemId, itemName, buyPrice, sellPrice) {
+  // ---------- Edit Item Price & Image Modal ----------
+  function clearEditItemImg() {
+    editItemImgBase64 = "";
+    if ($("editItemImageFile")) $("editItemImageFile").value = "";
+    if ($("editItemImgPreviewWrap")) $("editItemImgPreviewWrap").style.display = "none";
+    if ($("editItemImgPreview")) $("editItemImgPreview").src = "";
+  }
+
+  async function handleEditItemImgFile(file) {
+    if (!file || !file.type.startsWith("image/")) return;
+    try {
+      editItemImgBase64 = await compressImageFile(file);
+      $("editItemImgPreview").src = editItemImgBase64;
+      $("editItemImgPreviewWrap").style.display = "flex";
+    } catch (err) {
+      console.error(err);
+    }
+  }
+
+  function openEditPriceModal(itemId, itemName, buyPrice, sellPrice, proofUrl) {
     const modal = $("editPriceModal");
     if (!modal) return;
     $("editPriceItemId").value = itemId;
     $("editPriceMeta").textContent = `${itemId} • ${itemName}`;
     $("editBuyPriceInput").value = buyPrice || "";
     $("editSellPriceInput").value = sellPrice || "";
+    $("editItemImageUrl").value = proofUrl || "";
+    clearEditItemImg();
+    if (proofUrl) {
+      $("editItemImgPreview").src = toDisplayImageUrl(proofUrl);
+      $("editItemImgPreviewWrap").style.display = "flex";
+    }
     const st = $("editPriceStatus");
     if (st) { st.textContent = ""; st.className = "gxp-discord-status"; }
     modal.classList.add("open");
@@ -1881,6 +1907,7 @@
     if (!modal) return;
     modal.classList.remove("open");
     modal.setAttribute("aria-hidden", "true");
+    clearEditItemImg();
   }
 
   async function submitEditPrice(e) {
@@ -1898,18 +1925,26 @@
     const itemId = $("editPriceItemId").value;
     const buyPrice = parseNumber($("editBuyPriceInput").value);
     const sellPrice = parseNumber($("editSellPriceInput").value);
+    const proofUrl = ($("editItemImageUrl").value || "").trim();
 
     const orig = btn.textContent;
     btn.disabled = true;
     btn.textContent = "กำลังบันทึก...";
     statusEl.className = "gxp-discord-status";
-    statusEl.textContent = "กำลังอัปเดตราคาใน Google Sheets...";
+    statusEl.textContent = "กำลังอัปเดตข้อมูลลง Google Sheets...";
 
     try {
       const res = await fetch(scriptUrl, {
         method: "POST",
         headers: { "Content-Type": "text/plain;charset=utf-8" },
-        body: JSON.stringify({ action: "update_item_price", itemId, buyPrice, sellPrice }),
+        body: JSON.stringify({
+          action: "update_item_price",
+          itemId,
+          buyPrice,
+          sellPrice,
+          proofUrl,
+          proofBase64: editItemImgBase64
+        }),
         redirect: "follow"
       });
       const text = await res.text();
@@ -1918,7 +1953,7 @@
       if (!json.ok) throw new Error(json.error || `HTTP ${res.status}`);
 
       statusEl.className = "gxp-discord-status ok";
-      statusEl.textContent = "อัปเดตราคาเรียบร้อยแล้ว";
+      statusEl.textContent = "อัปเดตราคาและรูปภาพเรียบร้อยแล้ว";
       setTimeout(() => {
         closeEditPriceModal();
         loadAllData();
@@ -2006,7 +2041,7 @@
       }
       const priceBtn = e.target.closest(".btn-edit-price");
       if (priceBtn) {
-        openEditPriceModal(priceBtn.dataset.itemId, priceBtn.dataset.itemName, priceBtn.dataset.buyPrice, priceBtn.dataset.sellPrice);
+        openEditPriceModal(priceBtn.dataset.itemId, priceBtn.dataset.itemName, priceBtn.dataset.buyPrice, priceBtn.dataset.sellPrice, priceBtn.dataset.proofUrl);
       }
     });
 
@@ -2018,6 +2053,17 @@
       });
     }
     if ($("editPriceForm")) $("editPriceForm").addEventListener("submit", submitEditPrice);
+    if ($("editItemImageFile")) {
+      $("editItemImageFile").addEventListener("change", (e) => {
+        if (e.target.files && e.target.files[0]) handleEditItemImgFile(e.target.files[0]);
+      });
+    }
+    if ($("btnRemoveEditItemImg")) {
+      $("btnRemoveEditItemImg").addEventListener("click", () => {
+        clearEditItemImg();
+        if ($("editItemImageUrl")) $("editItemImageUrl").value = "";
+      });
+    }
 
     // Welcome Guild Rules Popup (auto-opens on every page load)
     const welcomeModal = $("welcomeRulesModal");
@@ -2160,11 +2206,12 @@
       itemNameInput.addEventListener("blur", () => setTimeout(hideItemPickerDropdown, 140));
     }
 
-    // รองรับกด Ctrl+V วางรูปหลักฐานเมื่อเปิด Modal บันทึกรายการหรือไอเทมอยู่
+    // รองรับกด Ctrl+V วางรูปหลักฐานเมื่อเปิด Modal บันทึกรายการ / เพิ่มไอเทม / แก้ไขรูปไอเทม
     document.addEventListener("paste", (e) => {
       const txOpen = $("txModal") && $("txModal").classList.contains("open");
       const itemOpen = $("itemModal") && $("itemModal").classList.contains("open");
-      if (!txOpen && !itemOpen) return;
+      const editOpen = $("editPriceModal") && $("editPriceModal").classList.contains("open");
+      if (!txOpen && !itemOpen && !editOpen) return;
       const items = e.clipboardData && e.clipboardData.items;
       if (!items) return;
       for (const item of items) {
@@ -2173,6 +2220,7 @@
           if (f) {
             if (txOpen) handleTxProofFile(f);
             else if (itemOpen) handleItemProofFile(f);
+            else if (editOpen) handleEditItemImgFile(f);
             break;
           }
         }

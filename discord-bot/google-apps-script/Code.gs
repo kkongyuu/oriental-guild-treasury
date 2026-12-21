@@ -839,7 +839,26 @@ function handleUpdateItemPrice(data) {
   const targetRow = idx + 2;
   sheet.getRange(targetRow, 10, 1, 2).setValues([[buyPrice || "", sellPrice || ""]]);
 
-  return { ok: true, itemId, buyPrice, sellPrice };
+  let finalProofUrl = String(data.proofUrl || "").trim();
+  if (data.proofBase64) {
+    const isJpeg = /^data:image\/jpe?g/i.test(String(data.proofBase64));
+    const mimeType = isJpeg ? "image/jpeg" : "image/png";
+    const ext = isJpeg ? "jpg" : "png";
+    const cleanB64 = String(data.proofBase64).replace(/^data:image\/\w+;base64,/, "");
+    const imgBlob = Utilities.newBlob(Utilities.base64Decode(cleanB64), mimeType, `${itemId}-icon.${ext}`);
+    const folderName = "Oriental Guild Proofs";
+    const folders = DriveApp.getFoldersByName(folderName);
+    const folder = folders.hasNext() ? folders.next() : DriveApp.createFolder(folderName);
+    const file = folder.createFile(imgBlob);
+    file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+    finalProofUrl = `https://drive.google.com/file/d/${file.getId()}/view`;
+  }
+
+  if (data.proofBase64 || data.proofUrl !== undefined) {
+    sheet.getRange(targetRow, 8).setValue(finalProofUrl);
+  }
+
+  return { ok: true, itemId, buyPrice, sellPrice, proofUrl: finalProofUrl };
 }
 
 function handleSaveGxpRewards(data) {

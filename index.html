@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=20261221-20" />
+  <link rel="stylesheet" href="styles.css?v=20261221-21" />
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 </head>
@@ -859,12 +859,12 @@
     </div>
   </div>
 
-  <!-- Edit Item Price Modal -->
+  <!-- Edit Item Price & Image Modal -->
   <div id="editPriceModal" class="modal-overlay" aria-hidden="true">
-    <div class="modal-dialog admin-login-dialog" role="dialog" aria-modal="true" aria-labelledby="editPriceTitle">
+    <div class="modal-dialog tx-modal-dialog" role="dialog" aria-modal="true" aria-labelledby="editPriceTitle">
       <div class="modal-header">
         <div>
-          <h3 id="editPriceTitle">แก้ไขราคารับซื้อ / ราคาขาย</h3>
+          <h3 id="editPriceTitle">แก้ไขราคา / รูปภาพไอเทม</h3>
           <p id="editPriceMeta" class="modal-meta"></p>
         </div>
         <button id="editPriceClose" class="modal-close" aria-label="ปิด">✕</button>
@@ -882,11 +882,28 @@
               <input type="number" id="editSellPriceInput" class="input" placeholder="0 = สอบถาม" min="0" step="any" />
             </label>
           </div>
+
+          <div class="tx-form-grid" style="margin-top: 12px;">
+            <label class="field-group">
+              <span>อัปโหลดรูปไอเทมใหม่ (หรือกด Ctrl+V วางรูป)</span>
+              <input type="file" id="editItemImageFile" class="input" accept="image/*" />
+            </label>
+            <label class="field-group">
+              <span>หรือวางลิงก์รูปภาพ (URL)</span>
+              <input type="url" id="editItemImageUrl" class="input" placeholder="https://..." />
+            </label>
+          </div>
+
+          <div id="editItemImgPreviewWrap" class="tx-proof-preview" style="display: none;">
+            <img id="editItemImgPreview" src="" alt="ตัวอย่างรูปไอเทม" />
+            <button type="button" id="btnRemoveEditItemImg" class="btn btn-sm btn-secondary">ลบรูปที่เลือก</button>
+          </div>
+
           <p id="editPriceStatus" class="gxp-discord-status" style="margin-top: 10px;"></p>
         </div>
         <div class="modal-footer">
           <button type="button" id="editPriceCancel" class="btn btn-secondary">ยกเลิก</button>
-          <button type="submit" id="btnSavePrice" class="btn btn-gold">บันทึกราคา</button>
+          <button type="submit" id="btnSavePrice" class="btn btn-gold">บันทึกการแก้ไข</button>
         </div>
       </form>
     </div>
@@ -933,9 +950,9 @@
     </button>
   </aside>
 
-  <script src="config.js?v=20261221-20"></script>
-  <script src="items-catalog.js?v=20261221-20"></script>
-  <script src="app.js?v=20261221-20"></script>
-  <script src="ocr-gxp.js?v=20261221-20"></script>
+  <script src="config.js?v=20261221-21"></script>
+  <script src="items-catalog.js?v=20261221-21"></script>
+  <script src="app.js?v=20261221-21"></script>
+  <script src="ocr-gxp.js?v=20261221-21"></script>
 </body>
 </html>
