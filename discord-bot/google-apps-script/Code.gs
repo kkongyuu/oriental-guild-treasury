@@ -731,7 +731,7 @@ function handleAddItemsBatch(data) {
 
     sheet.appendRow([itemId, itemName, category, quantity, holder, status, today, proofUrl, note, buyPrice || "", sellPrice || ""]);
     savedIds.push(itemId);
-    recentUpdates.push({ itemId, itemName, quantity, status });
+    recentUpdates.push({ itemId, itemName, quantity, status, proofUrl, proofBase64: it.proofBase64 || "" });
   });
 
   if (!savedIds.length) throw new Error("ไม่มีรายการไอเทมที่ถูกต้อง");
@@ -740,23 +740,43 @@ function handleAddItemsBatch(data) {
   if (data.sendDiscord && isWebhookConfigured()) {
     const hasImg = Boolean(data.vaultTableBase64);
     const summaryEmbed = buildVaultSummaryEmbed(ss, recentUpdates, hasImg);
+    const multipart = {};
+    let fileIdx = 0;
+
+    // ใช้รูปไอเท็มล่าสุดที่เพิ่งอัปเดตมาแสดงที่มุมขวาบน (Thumbnail) แทนรูปกระต่าย
+    const latestUpd = recentUpdates[recentUpdates.length - 1];
+    if (latestUpd) {
+      if (latestUpd.proofUrl && /^https?:\/\//i.test(latestUpd.proofUrl)) {
+        summaryEmbed.thumbnail = { url: toDisplayImageUrl(latestUpd.proofUrl) };
+      } else if (latestUpd.proofBase64 || (latestUpd.proofUrl && /^data:image\//i.test(latestUpd.proofUrl))) {
+        const rawThumb = latestUpd.proofBase64 || latestUpd.proofUrl;
+        const isJpeg = /^data:image\/jpe?g/i.test(rawThumb);
+        const ext = isJpeg ? "jpg" : "png";
+        const cleanB64 = rawThumb.replace(/^data:image\/\w+;base64,/, "");
+        const thumbBlob = Utilities.newBlob(Utilities.base64Decode(cleanB64), isJpeg ? "image/jpeg" : "image/png", `latest-item-${today}.${ext}`);
+        summaryEmbed.thumbnail = { url: `attachment://${thumbBlob.getName()}` };
+        multipart[`files[${fileIdx++}]`] = thumbBlob;
+      }
+    }
+
+    if (hasImg) {
+      const cleanTable = String(data.vaultTableBase64).replace(/^data:image\/\w+;base64,/, "");
+      const tableBlob = Utilities.newBlob(Utilities.base64Decode(cleanTable), "image/jpeg", `vault-summary-${today}.jpg`);
+      summaryEmbed.image = { url: `attachment://${tableBlob.getName()}` };
+      multipart[`files[${fileIdx++}]`] = tableBlob;
+    }
+
     const payloadObj = {
       username: `${CONFIG.GUILD_NAME} Guild Treasury`,
       avatar_url: ASSETS.CREST,
       embeds: [summaryEmbed]
     };
 
-    if (hasImg) {
-      const cleanTable = String(data.vaultTableBase64).replace(/^data:image\/\w+;base64,/, "");
-      const tableBlob = Utilities.newBlob(Utilities.base64Decode(cleanTable), "image/jpeg", `vault-summary-${today}.jpg`);
-      summaryEmbed.image = { url: `attachment://${tableBlob.getName()}` };
-
+    if (fileIdx > 0) {
+      multipart.payload_json = JSON.stringify(payloadObj);
       const hookRes = UrlFetchApp.fetch(CONFIG.DISCORD_WEBHOOK_URL, {
         method: "post",
-        payload: {
-          payload_json: JSON.stringify(payloadObj),
-          "files[0]": tableBlob
-        },
+        payload: multipart,
         muteHttpExceptions: true
       });
       if (hookRes.getResponseCode() >= 300) {
