@@ -531,18 +531,24 @@ function handleSaveGxpRewards(data) {
     };
 
     if (data.pngBase64) {
+      const isJpeg = /^data:image\/jpe?g/i.test(String(data.pngBase64));
+      const mimeType = isJpeg ? "image/jpeg" : "image/png";
+      const actualFileName = isJpeg ? `oriental-gxp-rewards-${roundDate}.jpg` : fileName;
       const cleanB64 = String(data.pngBase64).replace(/^data:image\/\w+;base64,/, "");
-      const pngBlob = Utilities.newBlob(Utilities.base64Decode(cleanB64), "image/png", fileName);
-      embed.image = { url: `attachment://${fileName}` };
+      const imgBlob = Utilities.newBlob(Utilities.base64Decode(cleanB64), mimeType, actualFileName);
+      embed.image = { url: `attachment://${actualFileName}` };
 
-      UrlFetchApp.fetch(CONFIG.DISCORD_WEBHOOK_URL, {
+      const hookRes = UrlFetchApp.fetch(CONFIG.DISCORD_WEBHOOK_URL, {
         method: "post",
         payload: {
           payload_json: JSON.stringify(payloadObj),
-          "files[0]": pngBlob
+          "files[0]": imgBlob
         },
         muteHttpExceptions: true
       });
+      if (hookRes.getResponseCode() >= 300) {
+        throw new Error(`Discord HTTP ${hookRes.getResponseCode()}: ${hookRes.getContentText().slice(0, 200)}`);
+      }
     } else {
       sendWebhook(payloadObj);
     }

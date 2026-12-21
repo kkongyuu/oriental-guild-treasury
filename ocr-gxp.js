@@ -200,15 +200,12 @@
     rowCenters.forEach((cy) => {
       const band = bodyWords.filter((w) => w.yMid >= cy - halfBand && w.yMid <= cy + halfBand);
 
-      // 1. คอลัมน์ซ้าย: ชื่อตัวละคร (บรรทัดบน) / ชื่อ ID (บรรทัดล่าง)
+      // 1. คอลัมน์ซ้าย: ใช้ชื่อตัวเล็กด้านล่าง (ชื่อ ID ประจำตัว) เป็นหลัก และลบช่องว่างคั่นอักษรไทยจาก OCR
       const leftWords = band.filter((w) => w.x0 / imgW < 0.32).sort((a, b) => a.x0 - b.x0);
-      const upperName = leftWords.filter((w) => w.yMid < cy).map((w) => w.text).join(" ").trim();
-      const lowerId = leftWords.filter((w) => w.yMid >= cy).map((w) => w.text).join(" ").trim();
+      const upperName = cleanThaiSpaces(leftWords.filter((w) => w.yMid < cy).map((w) => w.text).join(" ").trim());
+      const lowerId = cleanThaiSpaces(leftWords.filter((w) => w.yMid >= cy).map((w) => w.text).join(" ").trim());
 
-      let fullName = "";
-      if (upperName && lowerId) fullName = `${upperName} / ${lowerId}`;
-      else fullName = upperName || lowerId;
-
+      const fullName = lowerId || upperName;
       if (!fullName || fullName.length < 2) return;
 
       // 2. คอลัมน์บริจาคสัปดาห์นี้ (ซ้าย: 68% - 84.5% เฉพาะครึ่งบนของแถวเพื่อข้ามเลข Gil/ไอเทม)
@@ -247,6 +244,13 @@
       return parseInt(mNum[1].replace(/[^0-9]/g, ""), 10) || 0;
     }
     return 0;
+  }
+
+  function cleanThaiSpaces(str) {
+    return String(str || "")
+      .replace(/([\u0E00-\u0E7F])\s+(?=[\u0E00-\u0E7F])/g, "$1")
+      .replace(/\s{2,}/g, " ")
+      .trim();
   }
 
   function normalizeKey(str) {
@@ -429,12 +433,12 @@
     URL.revokeObjectURL(url);
   }
 
-  function buildGxpTableCanvas() {
+  function buildGxpTableCanvas(scaleOverride) {
     const rules = getRules();
     const sorted = getSortedRows();
     if (!sorted.length) return null;
 
-    const scale = 2;
+    const scale = scaleOverride || 2;
     const width = 960;
     const padX = 48;
     const headerHeight = 168;
@@ -612,7 +616,7 @@
       return;
     }
 
-    const built = buildGxpTableCanvas();
+    const built = buildGxpTableCanvas(1.4);
     if (!built) {
       statusEl.className = "gxp-discord-status err";
       statusEl.textContent = "ยังไม่มีข้อมูลในตาราง";
@@ -629,9 +633,11 @@
       return;
     }
 
+    const origBtnText = btn.textContent;
     btn.disabled = true;
+    btn.textContent = "กำลังส่ง...";
     statusEl.className = "gxp-discord-status";
-    statusEl.textContent = "กำลังส่งข้อมูลไปยัง Google Sheets & Discord...";
+    statusEl.textContent = "กำลังบันทึกข้อมูลลง Google Sheets และส่งเข้า Discord...";
 
     try {
       const sorted = getSortedRows();
@@ -651,10 +657,10 @@
         sendDiscord,
         recordExpense,
         rows: rowPayload,
-        pngBase64: sendDiscord ? built.canvas.toDataURL("image/png") : ""
+        // ใช้ JPEG คุณภาพ 0.88 เพื่อขนาดไฟล์เล็ก (~150KB) ส่งผ่าน Google Apps Script ได้เร็วและไม่ติด Limit
+        pngBase64: sendDiscord ? built.canvas.toDataURL("image/jpeg", 0.88) : ""
       };
 
-      // ใช้ text/plain เพื่อเลี่ยง CORS Preflight กับ Google Apps Script Web App
       const res = await fetch(scriptUrl, {
         method: "POST",
         headers: { "Content-Type": "text/plain;charset=utf-8" },
@@ -683,6 +689,7 @@
       statusEl.textContent = `ส่งไม่สำเร็จ: ${err.message || err}`;
     } finally {
       btn.disabled = false;
+      btn.textContent = origBtnText;
     }
   }
 
@@ -755,7 +762,7 @@
     $("btnAddGxpRow").addEventListener("click", () => {
       rows.push({
         id: `r_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-        name: "ชื่อตัวละคร / ID",
+        name: "ชื่อ ID สมาชิก",
         weeklyGxp: 0,
         totalGxp: 0,
         manualGxp: 0
