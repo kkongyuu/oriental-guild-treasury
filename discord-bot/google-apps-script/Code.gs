@@ -21,9 +21,8 @@ const CONFIG = {
 
 const ASSETS = {
   CREST: CONFIG.ASSETS_BASE + "oriental-crest.jpg",
-  BANNER: CONFIG.ASSETS_BASE + "hero-banner.jpg",
   RABBIT_GUNNER: CONFIG.ASSETS_BASE + "rabbit-gunner.png",
-  RABBIT_MERCHANT: CONFIG.ASSETS_BASE + "rabbit-merchant.jpg"
+  RABBIT_MERCHANT: CONFIG.ASSETS_BASE + "rabbit-merchant-hd.jpg"
 };
 
 // ============================================================================
@@ -140,14 +139,13 @@ function sendWeeklyReport() {
 function baseAuthor() {
   return {
     name: `ORIENTAL GUILD • 12 TAILS (TAILSX)`,
-    url: CONFIG.SITE_URL,
     icon_url: ASSETS.CREST
   };
 }
 
 function baseFooter(label) {
   return {
-    text: `${label || "Oriental Guild Treasury"} • ตรวจสอบข้อมูลทั้งหมดได้ที่หน้าเว็บ`,
+    text: `${label || "Oriental Guild Treasury"} • 12 Tails (Server Tailsx)`,
     icon_url: ASSETS.CREST
   };
 }
@@ -173,7 +171,6 @@ function buildTransactionEmbed(ss, values) {
   const embed = {
     author: baseAuthor(),
     title: `✦ ${actionLabel}  |  ${id || "NEW"}`,
-    url: CONFIG.SITE_URL,
     description: `${amountBox}**รายละเอียด:** ${String(desc || "-")}\n──────────────────────────`,
     color: color,
     thumbnail: { url: ASSETS.RABBIT_GUNNER },
@@ -182,8 +179,7 @@ function buildTransactionEmbed(ss, values) {
       { name: "สมาชิก", value: `**${String(member || "-")}**`, inline: true },
       { name: "วันที่", value: `\`${dateText}\``, inline: true },
       { name: "ยอดกองกลางคงเหลือ", value: `**${formatNum(balance)} ${CONFIG.CURRENCY}**`, inline: true },
-      { name: "ผู้บันทึก", value: String(recorder || "-"), inline: true },
-      { name: "ดูบัญชีออนไลน์", value: `[เปิดเว็บคลังกิลด์](${CONFIG.SITE_URL})`, inline: true }
+      { name: "ผู้บันทึก", value: String(recorder || "-"), inline: true }
     ],
     footer: baseFooter("Oriental Treasury Ledger"),
     timestamp: new Date().toISOString()
@@ -211,7 +207,6 @@ function buildItemEmbed(values) {
   const embed = {
     author: baseAuthor(),
     title: `✦ อัปเดตคลังไอเทมกองกลาง  |  ${itemId || "ITEM"}`,
-    url: CONFIG.SITE_URL,
     description: `**${String(itemName || "-")}**  × **${formatNum(parseNum(qtyVal))}**\n──────────────────────────`,
     color: color,
     thumbnail: { url: ASSETS.RABBIT_MERCHANT },
@@ -219,8 +214,7 @@ function buildItemEmbed(values) {
       { name: "สถานะ", value: `\`${statusText}\``, inline: true },
       { name: "หมวดหมู่", value: String(category || "-"), inline: true },
       { name: "ผู้ถือครอง", value: `**${String(holder || "-")}**`, inline: true },
-      { name: "อัปเดตล่าสุด", value: `\`${dateText}\``, inline: true },
-      { name: "คลังออนไลน์", value: `[เปิดดูคลังไอเทม](${CONFIG.SITE_URL})`, inline: true }
+      { name: "อัปเดตล่าสุด", value: `\`${dateText}\``, inline: true }
     ],
     footer: baseFooter("Oriental Guild Vault"),
     timestamp: new Date().toISOString()
@@ -258,7 +252,6 @@ function buildBalanceEmbed(ss) {
   return {
     author: baseAuthor(),
     title: `✦ สรุปสถานะคลังกิลด์ ${CONFIG.GUILD_NAME}`,
-    url: CONFIG.SITE_URL,
     description: `\`\`\`fix\nยอดกองกลางคงเหลือ: ${formatNum(balance)} ${CONFIG.CURRENCY}\n\`\`\`──────────────────────────`,
     color: 0xf5b942,
     thumbnail: { url: ASSETS.RABBIT_MERCHANT },
@@ -268,7 +261,6 @@ function buildBalanceEmbed(ss) {
       { name: "ไอเทมในคลัง", value: `**${items.length}** รายการ`, inline: true },
       { name: "ความเคลื่อนไหวล่าสุด (5 รายการ)", value: recent, inline: false }
     ],
-    image: { url: ASSETS.BANNER },
     footer: baseFooter("Oriental Guild Treasury"),
     timestamp: new Date().toISOString()
   };
@@ -295,8 +287,7 @@ function buildTopDonorsEmbed(ss, limit) {
   return {
     author: baseAuthor(),
     title: `✦ อันดับผู้สนับสนุนกิลด์ ${CONFIG.GUILD_NAME} (Top ${sorted.length || limit})`,
-    url: CONFIG.SITE_URL,
-    description: `${desc}\n──────────────────────────\n[ดูอันดับทั้งหมดบนหน้าเว็บ](${CONFIG.SITE_URL})`,
+    description: desc,
     color: 0xf5b942,
     thumbnail: { url: ASSETS.RABBIT_GUNNER },
     footer: baseFooter("Oriental Hall of Patrons"),
@@ -329,7 +320,6 @@ function buildDuesEmbed(ss) {
   return {
     author: baseAuthor(),
     title: `✦ สถานะค่าบำรุงรายเดือน • ${CONFIG.GUILD_NAME}`,
-    url: CONFIG.SITE_URL,
     description: `จ่ายแล้ว **${paid}**  |  ค้างบางส่วน **${partial}**  |  ยังไม่จ่าย **${unpaid}**\n──────────────────────────\n` + lines.join("\n"),
     color: 0xa78bfa,
     thumbnail: { url: ASSETS.RABBIT_MERCHANT },

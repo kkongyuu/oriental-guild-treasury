@@ -10,6 +10,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css" />
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 </head>
 <body>
   <div class="app-shell">
@@ -58,10 +59,10 @@
           </div>
         </div>
 
-        <!-- Treasury Balance Card (12 Tails Rabbit Mascot) -->
-        <div class="hero-treasury-card hero-rabbit-card">
-          <div class="rabbit-hero-wrap">
-            <img src="assets/rabbit-gunner.png" alt="12 Tails Rabbit" class="rabbit-hero-img" />
+        <!-- Treasury Balance Card (12 Tails Rabbit Merchant) -->
+        <div class="hero-treasury-card hero-merchant-card">
+          <div class="merchant-hero-frame">
+            <img src="assets/rabbit-merchant-hd.jpg" alt="น้องกระต่ายค้า 12 หาง" class="merchant-hero-img" />
           </div>
           <div class="hero-treasury-info">
             <span class="hero-treasury-label">ยอดเงินกองกลางคงเหลือ</span>
@@ -80,6 +81,7 @@
           <button class="nav-tab" data-tab="ledger" role="tab" aria-selected="false">รายรับ-รายจ่าย</button>
           <button class="nav-tab" data-tab="vault" role="tab" aria-selected="false">คลังไอเทม</button>
           <button class="nav-tab" data-tab="members" role="tab" aria-selected="false">บริจาค & ค่าบำรุง</button>
+          <button class="nav-tab" data-tab="gxp" role="tab" aria-selected="false">คำนวณรางวัล GXP (OCR)</button>
         </div>
       </nav>
     </header>
@@ -234,7 +236,7 @@
       <section id="tab-vault" class="tab-panel">
         <div class="vault-spotlight">
           <div class="vault-art-wrap vault-merchant-frame">
-            <img src="assets/rabbit-merchant.jpg" alt="12 Tails Guild Merchant" class="vault-art vault-merchant-img" />
+            <img src="assets/rabbit-merchant-hd.jpg" alt="น้องกระต่ายค้า คลังกิลด์ Oriental" class="vault-art vault-merchant-img" />
           </div>
           <div class="vault-spotlight-body">
             <div class="hero-kicker" style="margin-bottom: 4px;">
@@ -344,6 +346,119 @@
         </article>
       </section>
 
+      <!-- TAB 5: GXP OCR & REWARD CALCULATOR -->
+      <section id="tab-gxp" class="tab-panel">
+        <div class="gxp-top-grid">
+          <article class="card ornate-card">
+            <div class="card-header card-header-wrap">
+              <h2>สแกนตารางบริจาคจากเกม (OCR)</h2>
+              <button id="btnClearOcr" class="btn btn-sm btn-secondary">ล้างทั้งหมด</button>
+            </div>
+
+            <div id="ocrDropzone" class="ocr-dropzone" tabindex="0">
+              <input type="file" id="ocrFileInput" accept="image/*" multiple hidden />
+              <div class="ocr-drop-title">คลิกเลือกรูป ลากรูปมาวาง หรือกด Ctrl+V วางภาพแคปจากเกม</div>
+              <div class="ocr-drop-sub">รองรับอัปโหลดหลายรูปพร้อมกัน (รวมตารางและตัดชื่อซ้ำให้อัตโนมัติ)</div>
+            </div>
+
+            <div id="ocrThumbList" class="ocr-thumb-list"></div>
+
+            <div class="ocr-controls-row">
+              <select id="ocrGxpSource" class="select">
+                <option value="total">ใช้คอลัมน์: บริจาครวม (GXP ขวา)</option>
+                <option value="weekly">ใช้คอลัมน์: บริจาคสัปดาห์นี้ (GXP ซ้าย)</option>
+              </select>
+              <button id="btnRunOcr" class="btn btn-gold" disabled>เริ่มอ่านข้อมูลจากภาพ</button>
+            </div>
+
+            <div id="ocrProgressWrap" class="ocr-progress-wrap" style="display: none;">
+              <div class="ocr-progress-label">
+                <span id="ocrProgressText">กำลังเตรียมระบบ OCR...</span>
+                <strong id="ocrProgressPct">0%</strong>
+              </div>
+              <div class="progress-track">
+                <div id="ocrProgressFill" class="progress-fill" style="width: 0%;"></div>
+              </div>
+            </div>
+          </article>
+
+          <article class="card ornate-card">
+            <div class="card-header">
+              <h2>เกณฑ์การคำนวณรางวัล GXP</h2>
+            </div>
+
+            <div class="formula-grid">
+              <label class="field-group">
+                <span>เกณฑ์โบนัสสูงสุด (เกิน GXP)</span>
+                <input type="number" id="ruleMaxThreshold" class="input" value="2700" min="0" step="100" />
+              </label>
+              <label class="field-group">
+                <span>รางวัลเมื่อเกินเกณฑ์ (GILL)</span>
+                <input type="number" id="ruleMaxReward" class="input" value="10000000" min="0" step="100000" />
+              </label>
+              <label class="field-group">
+                <span>ขั้นต่ำต่อช่วง (ทุกๆ กี่ GXP)</span>
+                <input type="number" id="ruleStepGxp" class="input" value="100" min="1" step="10" />
+              </label>
+              <label class="field-group">
+                <span>รางวัลต่อช่วง (GILL)</span>
+                <input type="number" id="ruleStepReward" class="input" value="250000" min="0" step="10000" />
+              </label>
+              <label class="field-group">
+                <span>เกณฑ์เตือนต่ำสุด (ต่ำกว่า GXP)</span>
+                <input type="number" id="ruleMinWarn" class="input" value="1500" min="0" step="100" />
+              </label>
+              <label class="field-group">
+                <span>หัวข้อตารางสำหรับบันทึกภาพ</span>
+                <input type="text" id="ruleReportTitle" class="input" value="ตารางสรุปรางวัล GXP สมาชิก" />
+              </label>
+            </div>
+
+            <div class="gxp-summary-bar" id="gxpSummaryBar">
+              <span>จำนวนสมาชิก: <strong id="gxpMemberCount">0</strong> คน</span>
+              <span>ผ่านเกณฑ์สูงสุด: <strong id="gxpMaxCount">0</strong> คน</span>
+              <span>รางวัลรวมทั้งหมด: <strong id="gxpTotalReward" style="color: var(--gold-bright);">0 GILL</strong></span>
+            </div>
+          </article>
+        </div>
+
+        <article class="card ornate-card" style="margin-top: 18px;">
+          <div class="card-header card-header-wrap">
+            <h2>ตารางสรุปรางวัล GXP (แก้ไขข้อมูลได้โดยตรง)</h2>
+            <div class="gxp-export-actions">
+              <button id="btnAddGxpRow" class="btn btn-sm btn-secondary">+ เพิ่มแถว</button>
+              <button id="btnCopyGxpText" class="btn btn-sm btn-secondary">คัดลอกข้อความ</button>
+              <button id="btnExportGxpCsv" class="btn btn-sm btn-secondary">ส่งออก CSV</button>
+              <button id="btnDownloadGxpPng" class="btn btn-sm btn-secondary">บันทึกรูป PNG</button>
+              <button id="btnSendGxpDiscord" class="btn btn-sm btn-gold">ส่งการ์ดเข้า Discord</button>
+            </div>
+          </div>
+
+          <div class="gxp-webhook-bar">
+            <input type="password" id="gxpWebhookInput" class="input" placeholder="วาง Discord Webhook URL (บันทึกเฉพาะในเบราว์เซอร์เครื่องนี้ ไม่ขึ้น GitHub)" autocomplete="off" />
+            <span id="gxpDiscordStatus" class="gxp-discord-status"></span>
+          </div>
+
+          <div class="table-responsive">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th class="text-center" style="width: 60px;">ลำดับ</th>
+                  <th>รายชื่อสมาชิก (ตัวละคร / ID)</th>
+                  <th class="text-right" style="width: 150px;">GXP ที่คำนวณ</th>
+                  <th class="text-right" style="width: 170px;">รางวัลที่ได้รับ</th>
+                  <th>เงื่อนไข</th>
+                  <th class="text-center" style="width: 64px;">ลบ</th>
+                </tr>
+              </thead>
+              <tbody id="gxpTableBody">
+                <tr><td colspan="6" class="empty-cell">อัปโหลดภาพตารางจากเกมแล้วกด "เริ่มอ่านข้อมูลจากภาพ" หรือกด "+ เพิ่มแถว"</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </article>
+      </section>
+
     </main>
 
     <footer class="footer">
@@ -380,5 +495,6 @@
 
   <script src="config.js"></script>
   <script src="app.js"></script>
+  <script src="ocr-gxp.js"></script>
 </body>
 </html>

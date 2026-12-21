@@ -6,7 +6,7 @@ window.GUILD_CONFIG = {
   currencySymbol: "G",
 
   // ใส่ Google Sheet ID จาก URL: https://docs.google.com/spreadsheets/d/<SHEET_ID>/edit
-  googleSheetId: "",
+  googleSheetId: "1mYQFRWi-LGxXNpyEpYk0G6xtnLRSpGUcN1CHT6xvbSE",
 
   sheets: {
     transactions: "Transactions",
