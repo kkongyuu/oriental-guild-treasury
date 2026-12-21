@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=20261221-18" />
+  <link rel="stylesheet" href="styles.css?v=20261221-19" />
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 </head>
@@ -51,6 +51,7 @@
 
             <div class="hero-actions">
               <button id="btnOpenTxModal" class="btn btn-gold admin-only">+ บันทึกรายรับ / รายจ่าย</button>
+              <button id="btnOpenWelcomeRules" class="btn btn-glass">ข้อตกลงกองกลาง</button>
               <button id="btnRefresh" class="btn btn-glass" title="รีเฟรชข้อมูล">
                 <span class="btn-icon">↻</span> รีเฟรช
               </button>
@@ -579,6 +580,69 @@
     </footer>
   </div>
 
+  <!-- Welcome Guild Rules Popup (Auto-opens on page load) -->
+  <div id="welcomeRulesModal" class="modal-overlay open" aria-hidden="false">
+    <div class="modal-dialog welcome-rules-dialog" role="dialog" aria-modal="true" aria-labelledby="welcomeRulesTitle">
+      <div class="modal-header">
+        <div>
+          <h3 id="welcomeRulesTitle">กิลด์มีคลังไอเทมกองกลางแล้วนะ</h3>
+          <p class="modal-meta">ข้อตกลงและกติกาการใช้งานคลังกองกลางกิลด์ Oriental</p>
+        </div>
+        <button id="welcomeRulesClose" class="modal-close" aria-label="ปิด">✕</button>
+      </div>
+      <div class="modal-body welcome-rules-body">
+        <div class="welcome-poster-col">
+          <img src="assets/guild-rules-poster.jpg" alt="คลังกองกลาง Oriental" class="welcome-poster-img" />
+        </div>
+        <div class="welcome-text-col">
+          <div class="welcome-rule-card">
+            <h4><span class="rule-num">1</span> การรับซื้อไอเทมจากผู้เล่น</h4>
+            <ul>
+              <li>กองกลางสามารถรับซื้อไอเทมจากผู้เล่นได้ เพื่อเพิ่มปริมาณของในระบบ</li>
+              <li>อ้างอิง <strong>ราคารับซื้อของตลาด</strong> เป็นหลัก</li>
+              <li>รายการไอเทมและราคาที่รับซื้อจะอัปเดตไว้ในห้องคลังกิลด์ หากต้องการขายติดต่อ <strong>@🌟KKONGYUU -กล้อง</strong></li>
+            </ul>
+          </div>
+
+          <div class="welcome-rule-card">
+            <h4><span class="rule-num">2</span> การขายไอเทมให้ลูกกิลด์</h4>
+            <ul>
+              <li>ขายไอเทมให้สมาชิกในกิลด์ได้ตาม <strong>ราคาตลาด</strong> ดูได้ในห้องคลังกิลด์</li>
+              <li>รายได้ทั้งหมดเข้า <strong>กองกลาง</strong></li>
+              <li>ไม่บังคับบริจาค Gill — การซื้อของจากกิลด์ถือเป็นการสนับสนุน/บริจาคไปในตัว</li>
+            </ul>
+          </div>
+
+          <div class="welcome-rule-card">
+            <h4><span class="rule-num">3</span> การบริจาคและเบิกของคราฟ</h4>
+            <ul>
+              <li>ไอเทมทั่วไปที่หาไม่ยากสามารถบริจาคเข้ากองกลางได้ทุกชิ้น</li>
+              <li>สมาชิกทุกคนมีสิทธิ์ <strong>เบิกของไปคราฟอุปกรณ์</strong> ได้เฉพาะของหาได้ทั่วไป สอบถามได้กับ <strong>@🌟KKONGYUU -กล้อง</strong></li>
+              <li>ของที่กิลด์ขาย ต้องซื้อจากกิลด์เท่านั้น</li>
+              <li>ต้อง <strong>ชี้แจงอุปกรณ์ที่ต้องการคราฟ</strong> ให้ชัดเจนก่อนเบิก</li>
+            </ul>
+          </div>
+
+          <div class="welcome-rule-card">
+            <h4><span class="rule-num">4</span> เงินกองกลางและการเบิกจ่าย</h4>
+            <ul>
+              <li>ห้ามเบิกเงินกองกลางส่วนตัว — ใช้จ่ายได้ <strong>เฉพาะเป็นรางวัลกิจกรรมของกิลด์</strong> เท่านั้น</li>
+              <li>ที่มาของเงินกองกลาง:
+                <ul class="rule-sublist">
+                  <li>กำไรจากการขายไอเทม</li>
+                  <li>เงินบริจาคจากสมาชิก</li>
+                </ul>
+              </li>
+            </ul>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" id="welcomeRulesAccept" class="btn btn-gold">รับทราบ • เข้าสู่ตลาดกิลด์</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Admin Passcode Modal -->
   <div id="adminLoginModal" class="modal-overlay" aria-hidden="true">
     <div class="modal-dialog admin-login-dialog" role="dialog" aria-modal="true" aria-labelledby="adminLoginTitle">
@@ -862,9 +926,9 @@
     </button>
   </aside>
 
-  <script src="config.js?v=20261221-18"></script>
-  <script src="items-catalog.js?v=20261221-18"></script>
-  <script src="app.js?v=20261221-18"></script>
-  <script src="ocr-gxp.js?v=20261221-18"></script>
+  <script src="config.js?v=20261221-19"></script>
+  <script src="items-catalog.js?v=20261221-19"></script>
+  <script src="app.js?v=20261221-19"></script>
+  <script src="ocr-gxp.js?v=20261221-19"></script>
 </body>
 </html>

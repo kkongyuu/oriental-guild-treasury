@@ -1934,6 +1934,27 @@
     }
     if ($("editPriceForm")) $("editPriceForm").addEventListener("submit", submitEditPrice);
 
+    // Welcome Guild Rules Popup (auto-opens on every page load)
+    const welcomeModal = $("welcomeRulesModal");
+    const openWelcome = () => {
+      if (!welcomeModal) return;
+      welcomeModal.classList.add("open");
+      welcomeModal.setAttribute("aria-hidden", "false");
+    };
+    const closeWelcome = () => {
+      if (!welcomeModal) return;
+      welcomeModal.classList.remove("open");
+      welcomeModal.setAttribute("aria-hidden", "true");
+    };
+    if ($("btnOpenWelcomeRules")) $("btnOpenWelcomeRules").addEventListener("click", openWelcome);
+    if ($("welcomeRulesClose")) $("welcomeRulesClose").addEventListener("click", closeWelcome);
+    if ($("welcomeRulesAccept")) $("welcomeRulesAccept").addEventListener("click", closeWelcome);
+    if (welcomeModal) {
+      welcomeModal.addEventListener("click", (e) => {
+        if (e.target === welcomeModal) closeWelcome();
+      });
+    }
+
     // Floating NPC Partner toggle & lines
     const npcBtn = $("npcPartnerBtn");
     const npcBubble = $("npcBubble");
@@ -2068,6 +2089,10 @@
         closeItemModal();
         closeAdminLoginModal();
         closeEditPriceModal();
+        if (welcomeModal) {
+          welcomeModal.classList.remove("open");
+          welcomeModal.setAttribute("aria-hidden", "true");
+        }
       }
     });
   }
