@@ -432,6 +432,20 @@ function doPost(e) {
         .setMimeType(ContentService.MimeType.JSON);
     }
 
+    if (data.action === "add_transaction") {
+      const result = handleAddTransaction(data);
+      return ContentService
+        .createTextOutput(JSON.stringify(result))
+        .setMimeType(ContentService.MimeType.JSON);
+    }
+
+    if (data.action === "add_item") {
+      const result = handleAddItem(data);
+      return ContentService
+        .createTextOutput(JSON.stringify(result))
+        .setMimeType(ContentService.MimeType.JSON);
+    }
+
     return ContentService
       .createTextOutput(JSON.stringify({ ok: false, error: "Unknown action" }))
       .setMimeType(ContentService.MimeType.JSON);
@@ -440,6 +454,156 @@ function doPost(e) {
       .createTextOutput(JSON.stringify({ ok: false, error: String(err && err.message ? err.message : err) }))
       .setMimeType(ContentService.MimeType.JSON);
   }
+}
+
+function handleAddTransaction(data) {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const sheet = ss.getSheetByName(CONFIG.SHEETS.TRANSACTIONS);
+  if (!sheet) throw new Error(`ไม่พบแท็บ ${CONFIG.SHEETS.TRANSACTIONS}`);
+
+  const type = String(data.type || "รายรับ").trim();
+  const amount = Math.abs(parseNum(data.amount));
+  const category = String(data.category || "ทั่วไป").trim();
+  const member = String(data.member || "-").trim();
+  const description = String(data.description || "-").trim();
+  const recorder = String(data.recorder || "เหรัญญิกกิลด์").trim();
+  const note = String(data.note || "").trim();
+
+  if (!amount || amount <= 0) throw new Error("กรุณาระบุจำนวนเงินที่มากกว่า 0");
+
+  const txId = generateNextId(sheet, "TX");
+  const today = Utilities.formatDate(new Date(), "Asia/Bangkok", "yyyy-MM-dd");
+
+  let proofUrl = String(data.proofUrl || "").trim();
+  let proofBlob = null;
+
+  if (data.proofBase64) {
+    const isJpeg = /^data:image\/jpe?g/i.test(String(data.proofBase64));
+    const mimeType = isJpeg ? "image/jpeg" : "image/png";
+    const ext = isJpeg ? "jpg" : "png";
+    const cleanB64 = String(data.proofBase64).replace(/^data:image\/\w+;base64,/, "");
+    proofBlob = Utilities.newBlob(Utilities.base64Decode(cleanB64), mimeType, `${txId}-proof.${ext}`);
+
+    // พยายามเก็บรูปลง Google Drive เพื่อให้หน้าเว็บเปิดดูย้อนหลังได้ตลอด (ถ้ายังไม่ให้สิทธิ์ Drive จะข้ามไปแนบลง Discord แทน)
+    try {
+      const folderName = "Oriental Guild Proofs";
+      const folders = DriveApp.getFoldersByName(folderName);
+      const folder = folders.hasNext() ? folders.next() : DriveApp.createFolder(folderName);
+      const file = folder.createFile(proofBlob);
+      file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+      proofUrl = `https://drive.google.com/file/d/${file.getId()}/view`;
+    } catch (_) {
+      // ข้ามถ้ายังไม่ได้เปิดสิทธิ์ DriveApp
+    }
+  }
+
+  const rowValues = [txId, today, type, category, member, description, amount, proofUrl, recorder, note];
+  sheet.appendRow(rowValues);
+
+  let discordSent = false;
+  if (data.sendDiscord && isWebhookConfigured()) {
+    const embed = buildTransactionEmbed(ss, rowValues);
+    const payloadObj = {
+      username: `${CONFIG.GUILD_NAME} Guild Treasury`,
+      avatar_url: ASSETS.CREST,
+      embeds: [embed]
+    };
+
+    if (proofBlob) {
+      embed.image = { url: `attachment://${proofBlob.getName()}` };
+      const hookRes = UrlFetchApp.fetch(CONFIG.DISCORD_WEBHOOK_URL, {
+        method: "post",
+        payload: {
+          payload_json: JSON.stringify(payloadObj),
+          "files[0]": proofBlob
+        },
+        muteHttpExceptions: true
+      });
+      if (hookRes.getResponseCode() >= 300) {
+        throw new Error(`Discord HTTP ${hookRes.getResponseCode()}`);
+      }
+    } else {
+      sendWebhook(payloadObj);
+    }
+    discordSent = true;
+  }
+
+  return { ok: true, txId, proofUrl, discordSent };
+}
+
+function handleAddItem(data) {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const sheet = ss.getSheetByName(CONFIG.SHEETS.ITEMS);
+  if (!sheet) throw new Error(`ไม่พบแท็บ ${CONFIG.SHEETS.ITEMS}`);
+
+  const itemName = String(data.itemName || "").trim();
+  const category = String(data.category || "อื่นๆ").trim();
+  const quantity = Math.abs(parseNum(data.quantity));
+  const holder = String(data.holder || "เหรัญญิกกิลด์").trim();
+  const status = String(data.status || "พร้อมใช้").trim();
+  const note = String(data.note || "").trim();
+
+  if (!itemName || !quantity || quantity <= 0) {
+    throw new Error("กรุณาระบุชื่อไอเทมและจำนวนให้ครบ");
+  }
+
+  const itemId = generateNextId(sheet, "IT");
+  const today = Utilities.formatDate(new Date(), "Asia/Bangkok", "yyyy-MM-dd");
+
+  let proofUrl = String(data.proofUrl || "").trim();
+  let proofBlob = null;
+
+  if (data.proofBase64) {
+    const isJpeg = /^data:image\/jpe?g/i.test(String(data.proofBase64));
+    const mimeType = isJpeg ? "image/jpeg" : "image/png";
+    const ext = isJpeg ? "jpg" : "png";
+    const cleanB64 = String(data.proofBase64).replace(/^data:image\/\w+;base64,/, "");
+    proofBlob = Utilities.newBlob(Utilities.base64Decode(cleanB64), mimeType, `${itemId}-proof.${ext}`);
+
+    try {
+      const folderName = "Oriental Guild Proofs";
+      const folders = DriveApp.getFoldersByName(folderName);
+      const folder = folders.hasNext() ? folders.next() : DriveApp.createFolder(folderName);
+      const file = folder.createFile(proofBlob);
+      file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+      proofUrl = `https://drive.google.com/file/d/${file.getId()}/view`;
+    } catch (_) {
+      // ข้ามถ้ายังไม่ได้เปิดสิทธิ์ DriveApp
+    }
+  }
+
+  const rowValues = [itemId, itemName, category, quantity, holder, status, today, proofUrl, note];
+  sheet.appendRow(rowValues);
+
+  let discordSent = false;
+  if (data.sendDiscord && isWebhookConfigured()) {
+    const embed = buildItemEmbed(rowValues);
+    const payloadObj = {
+      username: `${CONFIG.GUILD_NAME} Guild Treasury`,
+      avatar_url: ASSETS.CREST,
+      embeds: [embed]
+    };
+
+    if (proofBlob) {
+      embed.image = { url: `attachment://${proofBlob.getName()}` };
+      const hookRes = UrlFetchApp.fetch(CONFIG.DISCORD_WEBHOOK_URL, {
+        method: "post",
+        payload: {
+          payload_json: JSON.stringify(payloadObj),
+          "files[0]": proofBlob
+        },
+        muteHttpExceptions: true
+      });
+      if (hookRes.getResponseCode() >= 300) {
+        throw new Error(`Discord HTTP ${hookRes.getResponseCode()}`);
+      }
+    } else {
+      sendWebhook(payloadObj);
+    }
+    discordSent = true;
+  }
+
+  return { ok: true, itemId, proofUrl, discordSent };
 }
 
 function handleSaveGxpRewards(data) {

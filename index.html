@@ -49,10 +49,11 @@
             </p>
 
             <div class="hero-actions">
+              <button id="btnOpenTxModal" class="btn btn-gold">+ บันทึกรายรับ / รายจ่าย</button>
               <button id="btnRefresh" class="btn btn-glass" title="รีเฟรชข้อมูล">
                 <span class="btn-icon">↻</span> รีเฟรช
               </button>
-              <a id="btnOpenSheet" class="btn btn-gold" href="#" target="_blank" rel="noopener noreferrer" style="display: none;">
+              <a id="btnOpenSheet" class="btn btn-glass" href="#" target="_blank" rel="noopener noreferrer" style="display: none;">
                 <span class="btn-icon">↗</span> Google Sheets
               </a>
             </div>
@@ -188,7 +189,10 @@
         <article class="card ornate-card">
           <div class="card-header card-header-wrap">
             <h2>บัญชีรายรับ-รายจ่าย</h2>
-            <button id="btnExportCsv" class="btn btn-gold">ส่งออก CSV</button>
+            <div class="gxp-export-actions">
+              <button id="btnOpenTxModalLedger" class="btn btn-sm btn-gold">+ บันทึกรายการ</button>
+              <button id="btnExportCsv" class="btn btn-sm btn-secondary">ส่งออก CSV</button>
+            </div>
           </div>
 
           <div class="filters-bar">
@@ -255,6 +259,10 @@
         </div>
 
         <article class="card ornate-card">
+          <div class="card-header card-header-wrap">
+            <h2>รายการไอเทมในคลัง</h2>
+            <button id="btnOpenItemModal" class="btn btn-sm btn-gold">+ เพิ่มไอเทมเข้าคลัง</button>
+          </div>
           <div class="filters-bar">
             <input type="search" id="vaultSearch" class="input" placeholder="ค้นหาชื่อไอเทม, ผู้ถือครอง..." />
             <select id="vaultCategoryFilter" class="select">
@@ -466,6 +474,177 @@
     <footer class="footer">
       <p>Oriental Guild Treasury • 12 Tails Online (Server Tailsx)</p>
     </footer>
+  </div>
+
+  <!-- Quick Add Transaction Modal -->
+  <div id="txModal" class="modal-overlay" aria-hidden="true">
+    <div class="modal-dialog tx-modal-dialog" role="dialog" aria-modal="true" aria-labelledby="txModalTitle">
+      <div class="modal-header">
+        <div>
+          <h3 id="txModalTitle">บันทึกรายรับ / รายจ่าย</h3>
+          <p class="modal-meta">รันเลข TX และวันที่อัตโนมัติ • บันทึกลง Google Sheets พร้อมแจ้งเตือน Discord</p>
+        </div>
+        <button id="txModalClose" class="modal-close" aria-label="ปิด">✕</button>
+      </div>
+      <form id="txForm" class="tx-form">
+        <div class="modal-body tx-modal-body">
+          <div class="tx-type-pills" role="radiogroup" aria-label="ประเภทรายการ">
+            <button type="button" class="tx-pill active" data-tx-type="รายรับ">รายรับ</button>
+            <button type="button" class="tx-pill" data-tx-type="บริจาค">บริจาค</button>
+            <button type="button" class="tx-pill" data-tx-type="ค่าบำรุง">ค่าบำรุง</button>
+            <button type="button" class="tx-pill pill-expense" data-tx-type="รายจ่าย">รายจ่าย</button>
+          </div>
+          <input type="hidden" id="txTypeInput" value="รายรับ" />
+
+          <div class="tx-form-grid">
+            <label class="field-group">
+              <span>จำนวนเงิน (GILL) *</span>
+              <input type="number" id="txAmountInput" class="input" placeholder="เช่น 500000" min="1" step="any" required />
+            </label>
+
+            <label class="field-group">
+              <span>ชื่อสมาชิก (ID) *</span>
+              <input type="text" id="txMemberInput" class="input" list="memberDatalist" placeholder="เช่น Boomduol, KKONGYUU" required />
+              <datalist id="memberDatalist"></datalist>
+            </label>
+
+            <label class="field-group">
+              <span>หมวดหมู่</span>
+              <input type="text" id="txCategoryInput" class="input" list="categoryDatalist" value="บริจาคทั่วไป" placeholder="เช่น แบ่งของบอส, กิจกรรมกิลด์" />
+              <datalist id="categoryDatalist">
+                <option value="บริจาคทั่วไป"></option>
+                <option value="แบ่งของบอส"></option>
+                <option value="ค่าบำรุงรายเดือน"></option>
+                <option value="กิจกรรมกิลด์"></option>
+                <option value="รางวัล GXP"></option>
+                <option value="อัปเกรดกิลด์"></option>
+                <option value="ยอดยกมา"></option>
+              </datalist>
+            </label>
+
+            <label class="field-group">
+              <span>ผู้บันทึก</span>
+              <input type="text" id="txRecorderInput" class="input" placeholder="ชื่อผู้บันทึก" />
+            </label>
+          </div>
+
+          <label class="field-group" style="margin-top: 12px;">
+            <span>รายละเอียด *</span>
+            <input type="text" id="txDescInput" class="input" placeholder="เช่น รับเงินกองกลางแบ่งของบอส / ซื้อโพชั่นวอร์" required />
+          </label>
+
+          <div class="tx-form-grid" style="margin-top: 12px;">
+            <label class="field-group">
+              <span>แนบรูปหลักฐาน (หรือกด Ctrl+V วางรูป)</span>
+              <input type="file" id="txProofFile" class="input" accept="image/*" />
+            </label>
+
+            <label class="field-group">
+              <span>หมายเหตุ (ถ้ามี)</span>
+              <input type="text" id="txNoteInput" class="input" placeholder="หมายเหตุเพิ่มเติม" />
+            </label>
+          </div>
+
+          <div id="txProofPreviewWrap" class="tx-proof-preview" style="display: none;">
+            <img id="txProofPreviewImg" src="" alt="ตัวอย่างหลักฐาน" />
+            <button type="button" id="btnRemoveTxProof" class="btn btn-sm btn-secondary">ลบรูปที่แนบ</button>
+          </div>
+
+          <div class="tx-options-row">
+            <label class="gxp-check">
+              <input type="checkbox" id="txSendDiscord" checked /> ส่งการ์ดแจ้งเตือนเข้า Discord ทันที
+            </label>
+            <span id="txFormStatus" class="gxp-discord-status"></span>
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" id="txModalCancel" class="btn btn-secondary">ยกเลิก</button>
+          <button type="submit" id="btnSubmitTx" class="btn btn-gold">บันทึกรายการ</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Quick Add Vault Item Modal -->
+  <div id="itemModal" class="modal-overlay" aria-hidden="true">
+    <div class="modal-dialog tx-modal-dialog" role="dialog" aria-modal="true" aria-labelledby="itemModalTitle">
+      <div class="modal-header">
+        <div>
+          <h3 id="itemModalTitle">เพิ่มไอเทมเข้าคลังกองกลาง</h3>
+          <p class="modal-meta">รันรหัส IT และวันที่อัตโนมัติ • บันทึกลงแท็บ Items พร้อมแจ้งเตือน Discord</p>
+        </div>
+        <button id="itemModalClose" class="modal-close" aria-label="ปิด">✕</button>
+      </div>
+      <form id="itemForm" class="tx-form">
+        <div class="modal-body tx-modal-body">
+          <div class="tx-type-pills" style="grid-template-columns: repeat(3, 1fr);" role="radiogroup" aria-label="สถานะไอเทม">
+            <button type="button" class="tx-pill item-status-pill active" data-item-status="พร้อมใช้">พร้อมใช้</button>
+            <button type="button" class="tx-pill item-status-pill" data-item-status="ยืมอยู่">ยืมอยู่</button>
+            <button type="button" class="tx-pill item-status-pill" data-item-status="จองแล้ว">จองแล้ว</button>
+          </div>
+          <input type="hidden" id="itemStatusInput" value="พร้อมใช้" />
+
+          <div class="tx-form-grid">
+            <label class="field-group">
+              <span>ชื่อไอเทม *</span>
+              <input type="text" id="itemNameInput" class="input" placeholder="เช่น หินตีบวกขั้นสูง" required />
+            </label>
+
+            <label class="field-group">
+              <span>จำนวน *</span>
+              <input type="number" id="itemQtyInput" class="input" placeholder="เช่น 10" min="1" step="1" required />
+            </label>
+
+            <label class="field-group">
+              <span>หมวดหมู่</span>
+              <input type="text" id="itemCategoryInput" class="input" list="itemCategoryDatalist" value="วัตถุดิบ" placeholder="เช่น วัตถุดิบ, อุปกรณ์, ยา/บัฟ" />
+              <datalist id="itemCategoryDatalist">
+                <option value="วัตถุดิบ"></option>
+                <option value="อุปกรณ์"></option>
+                <option value="ยา/บัฟ"></option>
+                <option value="แรร์/บอส"></option>
+                <option value="อื่นๆ"></option>
+              </datalist>
+            </label>
+
+            <label class="field-group">
+              <span>ผู้ถือครอง (ID) *</span>
+              <input type="text" id="itemHolderInput" class="input" list="memberDatalist" placeholder="เช่น เหรัญญิก, Boomduol" required />
+            </label>
+          </div>
+
+          <div class="tx-form-grid" style="margin-top: 12px;">
+            <label class="field-group">
+              <span>แนบรูปหลักฐาน (หรือกด Ctrl+V วางรูป)</span>
+              <input type="file" id="itemProofFile" class="input" accept="image/*" />
+            </label>
+
+            <label class="field-group">
+              <span>หมายเหตุ (ถ้ามี)</span>
+              <input type="text" id="itemNoteInput" class="input" placeholder="เช่น ยืมใช้ลงดันบอส กำหนดคืน..." />
+            </label>
+          </div>
+
+          <div id="itemProofPreviewWrap" class="tx-proof-preview" style="display: none;">
+            <img id="itemProofPreviewImg" src="" alt="ตัวอย่างหลักฐานไอเทม" />
+            <button type="button" id="btnRemoveItemProof" class="btn btn-sm btn-secondary">ลบรูปที่แนบ</button>
+          </div>
+
+          <div class="tx-options-row">
+            <label class="gxp-check">
+              <input type="checkbox" id="itemSendDiscord" checked /> ส่งการ์ดแจ้งเตือนเข้า Discord ทันที
+            </label>
+            <span id="itemFormStatus" class="gxp-discord-status"></span>
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" id="itemModalCancel" class="btn btn-secondary">ยกเลิก</button>
+          <button type="submit" id="btnSubmitItem" class="btn btn-gold">บันทึกไอเทม</button>
+        </div>
+      </form>
+    </div>
   </div>
 
   <!-- Image Proof Lightbox Modal -->

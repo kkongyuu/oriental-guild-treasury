@@ -51,6 +51,8 @@
 
   let monthlyChartInstance = null;
   let categoryChartInstance = null;
+  let txProofBase64 = "";
+  let itemProofBase64 = "";
 
   const $ = (id) => document.getElementById(id);
 
@@ -388,6 +390,16 @@
     const prevVaultCat = vaultCatSel.value;
     vaultCatSel.innerHTML = `<option value="">หมวดหมู่: ทั้งหมด</option>` + itemCats.map((c) => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join("");
     vaultCatSel.value = prevVaultCat;
+
+    // เติมรายชื่อสมาชิกเข้า datalist สำหรับฟอร์มบันทึกรายการด่วน
+    const memberDl = $("memberDatalist");
+    if (memberDl) {
+      const members = [...new Set([
+        ...state.transactions.map((t) => t.Member),
+        ...state.dues.map((d) => d.Member)
+      ].filter((m) => m && m !== "-"))].sort();
+      memberDl.innerHTML = members.map((m) => `<option value="${escapeHtml(m)}"></option>`).join("");
+    }
   }
 
   function renderDashboard() {
@@ -788,6 +800,280 @@
     });
   }
 
+  // ---------- Quick Add Transaction Modal ----------
+  function openTxModal() {
+    const modal = $("txModal");
+    if (!modal) return;
+    $("txForm").reset();
+    $("txTypeInput").value = "รายรับ";
+    $("txRecorderInput").value = localStorage.getItem("oriental_recorder_name") || CFG.treasurerName || "เหรัญญิกกิลด์";
+    document.querySelectorAll(".tx-pill").forEach((p) => p.classList.toggle("active", p.dataset.txType === "รายรับ"));
+    clearTxProof();
+    const st = $("txFormStatus");
+    if (st) { st.textContent = ""; st.className = "gxp-discord-status"; }
+    modal.classList.add("open");
+    modal.setAttribute("aria-hidden", "false");
+    setTimeout(() => { $("txAmountInput").focus(); }, 60);
+  }
+
+  function closeTxModal() {
+    const modal = $("txModal");
+    if (!modal) return;
+    modal.classList.remove("open");
+    modal.setAttribute("aria-hidden", "true");
+    clearTxProof();
+  }
+
+  function clearTxProof() {
+    txProofBase64 = "";
+    const fileInput = $("txProofFile");
+    if (fileInput) fileInput.value = "";
+    const wrap = $("txProofPreviewWrap");
+    if (wrap) wrap.style.display = "none";
+    const img = $("txProofPreviewImg");
+    if (img) img.src = "";
+  }
+
+  function compressImageFile(file) {
+    return new Promise((resolve, reject) => {
+      const img = new Image();
+      const url = URL.createObjectURL(file);
+      img.onload = () => {
+        URL.revokeObjectURL(url);
+        const maxSide = 1200;
+        let w = img.width;
+        let h = img.height;
+        if (w > maxSide || h > maxSide) {
+          const ratio = Math.min(maxSide / w, maxSide / h);
+          w = Math.round(w * ratio);
+          h = Math.round(h * ratio);
+        }
+        const canvas = document.createElement("canvas");
+        canvas.width = w;
+        canvas.height = h;
+        canvas.getContext("2d").drawImage(img, 0, 0, w, h);
+        resolve(canvas.toDataURL("image/jpeg", 0.85));
+      };
+      img.onerror = (err) => { URL.revokeObjectURL(url); reject(err); };
+      img.src = url;
+    });
+  }
+
+  async function handleTxProofFile(file) {
+    if (!file || !file.type.startsWith("image/")) return;
+    try {
+      txProofBase64 = await compressImageFile(file);
+      $("txProofPreviewImg").src = txProofBase64;
+      $("txProofPreviewWrap").style.display = "flex";
+    } catch (err) {
+      console.error(err);
+    }
+  }
+
+  async function submitQuickTransaction(e) {
+    e.preventDefault();
+    const statusEl = $("txFormStatus");
+    const btn = $("btnSubmitTx");
+    const scriptUrl = String(CFG.appsScriptUrl || "").trim();
+
+    if (!scriptUrl || !scriptUrl.startsWith("https://script.google.com/")) {
+      statusEl.className = "gxp-discord-status err";
+      statusEl.textContent = "ยังไม่ได้ตั้งค่า appsScriptUrl ใน config.js";
+      return;
+    }
+
+    const type = $("txTypeInput").value || "รายรับ";
+    const amount = parseNumber($("txAmountInput").value);
+    const member = ($("txMemberInput").value || "").trim();
+    const category = ($("txCategoryInput").value || "ทั่วไป").trim();
+    const description = ($("txDescInput").value || "").trim();
+    const recorder = ($("txRecorderInput").value || CFG.treasurerName || "เหรัญญิกกิลด์").trim();
+    const note = ($("txNoteInput").value || "").trim();
+    const sendDiscord = $("txSendDiscord").checked;
+
+    if (!amount || amount <= 0 || !member || !description) {
+      statusEl.className = "gxp-discord-status err";
+      statusEl.textContent = "กรุณากรอกจำนวนเงิน ชื่อสมาชิก และรายละเอียดให้ครบ";
+      return;
+    }
+
+    localStorage.setItem("oriental_recorder_name", recorder);
+
+    const origText = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = "กำลังบันทึก...";
+    statusEl.className = "gxp-discord-status";
+    statusEl.textContent = "กำลังบันทึกลง Google Sheets...";
+
+    try {
+      const payload = {
+        action: "add_transaction",
+        type,
+        amount,
+        member,
+        category,
+        description,
+        recorder,
+        note,
+        sendDiscord,
+        proofBase64: txProofBase64
+      };
+
+      const res = await fetch(scriptUrl, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify(payload),
+        redirect: "follow"
+      });
+
+      const text = await res.text();
+      let json;
+      try { json = JSON.parse(text); } catch (_) { json = { ok: res.ok }; }
+
+      if (!json.ok) {
+        throw new Error(json.error || `HTTP ${res.status}`);
+      }
+
+      statusEl.className = "gxp-discord-status ok";
+      statusEl.textContent = `บันทึก ${json.txId || "สำเร็จ"} เรียบร้อยแล้ว`;
+
+      // รีเฟรชยอดบนหน้าเว็บทันที
+      setTimeout(() => {
+        closeTxModal();
+        loadAllData();
+      }, 650);
+    } catch (err) {
+      console.error(err);
+      statusEl.className = "gxp-discord-status err";
+      statusEl.textContent = `บันทึกไม่สำเร็จ: ${err.message || err}`;
+    } finally {
+      btn.disabled = false;
+      btn.textContent = origText;
+    }
+  }
+
+  // ---------- Quick Add Vault Item Modal ----------
+  function openItemModal() {
+    const modal = $("itemModal");
+    if (!modal) return;
+    $("itemForm").reset();
+    $("itemStatusInput").value = "พร้อมใช้";
+    $("itemHolderInput").value = localStorage.getItem("oriental_recorder_name") || CFG.treasurerName || "เหรัญญิกกิลด์";
+    document.querySelectorAll(".item-status-pill").forEach((p) => p.classList.toggle("active", p.dataset.itemStatus === "พร้อมใช้"));
+    clearItemProof();
+    const st = $("itemFormStatus");
+    if (st) { st.textContent = ""; st.className = "gxp-discord-status"; }
+    modal.classList.add("open");
+    modal.setAttribute("aria-hidden", "false");
+    setTimeout(() => { $("itemNameInput").focus(); }, 60);
+  }
+
+  function closeItemModal() {
+    const modal = $("itemModal");
+    if (!modal) return;
+    modal.classList.remove("open");
+    modal.setAttribute("aria-hidden", "true");
+    clearItemProof();
+  }
+
+  function clearItemProof() {
+    itemProofBase64 = "";
+    const fileInput = $("itemProofFile");
+    if (fileInput) fileInput.value = "";
+    const wrap = $("itemProofPreviewWrap");
+    if (wrap) wrap.style.display = "none";
+    const img = $("itemProofPreviewImg");
+    if (img) img.src = "";
+  }
+
+  async function handleItemProofFile(file) {
+    if (!file || !file.type.startsWith("image/")) return;
+    try {
+      itemProofBase64 = await compressImageFile(file);
+      $("itemProofPreviewImg").src = itemProofBase64;
+      $("itemProofPreviewWrap").style.display = "flex";
+    } catch (err) {
+      console.error(err);
+    }
+  }
+
+  async function submitQuickItem(e) {
+    e.preventDefault();
+    const statusEl = $("itemFormStatus");
+    const btn = $("btnSubmitItem");
+    const scriptUrl = String(CFG.appsScriptUrl || "").trim();
+
+    if (!scriptUrl || !scriptUrl.startsWith("https://script.google.com/")) {
+      statusEl.className = "gxp-discord-status err";
+      statusEl.textContent = "ยังไม่ได้ตั้งค่า appsScriptUrl ใน config.js";
+      return;
+    }
+
+    const itemName = ($("itemNameInput").value || "").trim();
+    const quantity = parseNumber($("itemQtyInput").value);
+    const category = ($("itemCategoryInput").value || "อื่นๆ").trim();
+    const holder = ($("itemHolderInput").value || "").trim();
+    const status = $("itemStatusInput").value || "พร้อมใช้";
+    const note = ($("itemNoteInput").value || "").trim();
+    const sendDiscord = $("itemSendDiscord").checked;
+
+    if (!itemName || !quantity || quantity <= 0 || !holder) {
+      statusEl.className = "gxp-discord-status err";
+      statusEl.textContent = "กรุณากรอกชื่อไอเทม จำนวน และผู้ถือครองให้ครบ";
+      return;
+    }
+
+    const origText = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = "กำลังบันทึก...";
+    statusEl.className = "gxp-discord-status";
+    statusEl.textContent = "กำลังบันทึกไอเทมลง Google Sheets...";
+
+    try {
+      const payload = {
+        action: "add_item",
+        itemName,
+        quantity,
+        category,
+        holder,
+        status,
+        note,
+        sendDiscord,
+        proofBase64: itemProofBase64
+      };
+
+      const res = await fetch(scriptUrl, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify(payload),
+        redirect: "follow"
+      });
+
+      const text = await res.text();
+      let json;
+      try { json = JSON.parse(text); } catch (_) { json = { ok: res.ok }; }
+
+      if (!json.ok) {
+        throw new Error(json.error || `HTTP ${res.status}`);
+      }
+
+      statusEl.className = "gxp-discord-status ok";
+      statusEl.textContent = `บันทึก ${json.itemId || "สำเร็จ"} เรียบร้อยแล้ว`;
+
+      setTimeout(() => {
+        closeItemModal();
+        loadAllData();
+      }, 650);
+    } catch (err) {
+      console.error(err);
+      statusEl.className = "gxp-discord-status err";
+      statusEl.textContent = `บันทึกไม่สำเร็จ: ${err.message || err}`;
+    } finally {
+      btn.disabled = false;
+      btn.textContent = origText;
+    }
+  }
+
   function bindEvents() {
     document.querySelectorAll(".nav-tab").forEach((btn) => {
       btn.addEventListener("click", () => switchTab(btn.dataset.tab));
@@ -824,8 +1110,83 @@
     $("proofModal").addEventListener("click", (e) => {
       if (e.target === $("proofModal")) closeProofModal();
     });
+
+    // Quick Add Transaction Modal events
+    if ($("btnOpenTxModal")) $("btnOpenTxModal").addEventListener("click", openTxModal);
+    if ($("btnOpenTxModalLedger")) $("btnOpenTxModalLedger").addEventListener("click", openTxModal);
+    if ($("txModalClose")) $("txModalClose").addEventListener("click", closeTxModal);
+    if ($("txModalCancel")) $("txModalCancel").addEventListener("click", closeTxModal);
+    if ($("txModal")) {
+      $("txModal").addEventListener("click", (e) => {
+        if (e.target === $("txModal")) closeTxModal();
+      });
+    }
+    document.querySelectorAll(".tx-pill").forEach((pill) => {
+      pill.addEventListener("click", () => {
+        const type = pill.dataset.txType;
+        $("txTypeInput").value = type;
+        document.querySelectorAll(".tx-pill").forEach((p) => p.classList.toggle("active", p === pill));
+        // ปรับหมวดหมู่แนะนำตามประเภทที่เลือก
+        const catMap = { "รายรับ": "ยอดยกมา", "บริจาค": "บริจาคทั่วไป", "ค่าบำรุง": "ค่าบำรุงรายเดือน", "รายจ่าย": "กิจกรรมกิลด์" };
+        if (catMap[type]) $("txCategoryInput").value = catMap[type];
+      });
+    });
+    if ($("txProofFile")) {
+      $("txProofFile").addEventListener("change", (e) => {
+        if (e.target.files && e.target.files[0]) handleTxProofFile(e.target.files[0]);
+      });
+    }
+    if ($("btnRemoveTxProof")) $("btnRemoveTxProof").addEventListener("click", clearTxProof);
+    if ($("txForm")) $("txForm").addEventListener("submit", submitQuickTransaction);
+
+    // Quick Add Vault Item Modal events
+    if ($("btnOpenItemModal")) $("btnOpenItemModal").addEventListener("click", openItemModal);
+    if ($("itemModalClose")) $("itemModalClose").addEventListener("click", closeItemModal);
+    if ($("itemModalCancel")) $("itemModalCancel").addEventListener("click", closeItemModal);
+    if ($("itemModal")) {
+      $("itemModal").addEventListener("click", (e) => {
+        if (e.target === $("itemModal")) closeItemModal();
+      });
+    }
+    document.querySelectorAll(".item-status-pill").forEach((pill) => {
+      pill.addEventListener("click", () => {
+        $("itemStatusInput").value = pill.dataset.itemStatus;
+        document.querySelectorAll(".item-status-pill").forEach((p) => p.classList.toggle("active", p === pill));
+      });
+    });
+    if ($("itemProofFile")) {
+      $("itemProofFile").addEventListener("change", (e) => {
+        if (e.target.files && e.target.files[0]) handleItemProofFile(e.target.files[0]);
+      });
+    }
+    if ($("btnRemoveItemProof")) $("btnRemoveItemProof").addEventListener("click", clearItemProof);
+    if ($("itemForm")) $("itemForm").addEventListener("submit", submitQuickItem);
+
+    // รองรับกด Ctrl+V วางรูปหลักฐานเมื่อเปิด Modal บันทึกรายการหรือไอเทมอยู่
+    document.addEventListener("paste", (e) => {
+      const txOpen = $("txModal") && $("txModal").classList.contains("open");
+      const itemOpen = $("itemModal") && $("itemModal").classList.contains("open");
+      if (!txOpen && !itemOpen) return;
+      const items = e.clipboardData && e.clipboardData.items;
+      if (!items) return;
+      for (const item of items) {
+        if (item.type && item.type.startsWith("image/")) {
+          const f = item.getAsFile();
+          if (f) {
+            if (txOpen) handleTxProofFile(f);
+            else if (itemOpen) handleItemProofFile(f);
+            break;
+          }
+        }
+      }
+    });
+
     document.addEventListener("keydown", (e) => {
-      if (e.key === "Escape") closeProofModal();
+      if (e.key === "Escape") {
+        closeProofModal();
+        closeTxModal();
+        closeItemModal();
+      }
     });
   }
 

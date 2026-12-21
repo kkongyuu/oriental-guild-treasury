@@ -1185,3 +1185,89 @@ code {
 @media (max-width: 640px) {
   .formula-grid { grid-template-columns: 1fr; }
 }
+
+/* ================= QUICK ADD TRANSACTION MODAL ================= */
+.tx-modal-dialog {
+  max-width: 620px;
+}
+
+.tx-modal-body {
+  text-align: left;
+}
+
+.tx-type-pills {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.tx-pill {
+  font-family: inherit;
+  font-size: 0.88rem;
+  font-weight: 500;
+  padding: 9px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: rgba(8, 12, 22, 0.7);
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.tx-pill:hover {
+  border-color: var(--border-strong);
+  color: #fff;
+}
+
+.tx-pill.active {
+  background: var(--gold-soft);
+  border-color: var(--gold);
+  color: var(--gold-bright);
+  font-weight: 600;
+}
+
+.tx-pill.pill-expense.active {
+  background: var(--rose-soft);
+  border-color: var(--rose);
+  color: #fda4af;
+}
+
+.tx-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.tx-proof-preview {
+  margin-top: 12px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px;
+  background: rgba(8, 12, 22, 0.6);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+
+.tx-proof-preview img {
+  width: 72px;
+  height: 72px;
+  object-fit: cover;
+  border-radius: 8px;
+  border: 1px solid var(--border-strong);
+}
+
+.tx-options-row {
+  margin-top: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+@media (max-width: 640px) {
+  .tx-form-grid { grid-template-columns: 1fr; }
+  .tx-type-pills { grid-template-columns: repeat(2, 1fr); }
+}
