@@ -1769,6 +1769,77 @@ body.admin-unlocked .public-only {
   }
 }
 
+/* ================= MULTI-ITEM BATCH QUEUE ================= */
+.batch-queue-actions {
+  margin-top: 12px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.batch-count-badge {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--gold-bright);
+  background: var(--gold-soft);
+  border: 1px solid rgba(245, 185, 66, 0.35);
+  padding: 3px 10px;
+  border-radius: 999px;
+}
+
+.batch-queue-list {
+  margin-top: 10px;
+  max-height: 170px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  background: rgba(8, 12, 22, 0.65);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+
+.batch-queue-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 10px;
+  background: rgba(20, 30, 52, 0.72);
+  border: 1px solid rgba(245, 185, 66, 0.16);
+  border-radius: 8px;
+  font-size: 0.82rem;
+}
+
+.batch-queue-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.batch-queue-left img {
+  width: 26px;
+  height: 26px;
+  border-radius: 6px;
+  object-fit: contain;
+  background: #090e1a;
+  border: 1px solid rgba(245, 185, 66, 0.3);
+  padding: 2px;
+}
+
+.batch-queue-remove {
+  background: none;
+  border: none;
+  color: #fda4af;
+  cursor: pointer;
+  font-size: 0.85rem;
+  padding: 2px 6px;
+}
+.batch-queue-remove:hover { color: #fff; }
+
 @media (max-width: 1120px) {
   .shop-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }

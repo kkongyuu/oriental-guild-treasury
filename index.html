@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=20261221-19" />
+  <link rel="stylesheet" href="styles.css?v=20261221-20" />
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 </head>
@@ -836,9 +836,16 @@
             <button type="button" id="btnRemoveItemProof" class="btn btn-sm btn-secondary">ลบรูปที่แนบ</button>
           </div>
 
+          <div class="batch-queue-actions">
+            <button type="button" id="btnAddItemToQueue" class="btn btn-sm btn-secondary">+ เพิ่มเข้าคิว (เพื่อบันทึกหลายรายการพร้อมกัน)</button>
+            <span id="itemQueueCountBadge" class="batch-count-badge" style="display: none;">ในคิว 0 รายการ</span>
+          </div>
+
+          <div id="itemBatchQueueList" class="batch-queue-list" style="display: none;"></div>
+
           <div class="tx-options-row">
             <label class="gxp-check">
-              <input type="checkbox" id="itemSendDiscord" checked /> ส่งการ์ดแจ้งเตือนเข้า Discord ทันที
+              <input type="checkbox" id="itemSendDiscord" checked /> ส่งตารางสรุปคลังเข้า Discord ทันที
             </label>
             <span id="itemFormStatus" class="gxp-discord-status"></span>
           </div>
@@ -926,9 +933,9 @@
     </button>
   </aside>
 
-  <script src="config.js?v=20261221-19"></script>
-  <script src="items-catalog.js?v=20261221-19"></script>
-  <script src="app.js?v=20261221-19"></script>
-  <script src="ocr-gxp.js?v=20261221-19"></script>
+  <script src="config.js?v=20261221-20"></script>
+  <script src="items-catalog.js?v=20261221-20"></script>
+  <script src="app.js?v=20261221-20"></script>
+  <script src="ocr-gxp.js?v=20261221-20"></script>
 </body>
 </html>

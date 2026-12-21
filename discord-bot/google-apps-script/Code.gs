@@ -71,7 +71,7 @@ function onSheetEditNotify(e) {
     const sig = `IT_${row}_${values.join("|")}`;
     if (isDuplicateSend(sig)) return;
 
-    sendWebhook({ embeds: [buildItemEmbed(values), buildVaultSummaryEmbed(e.source)] });
+    sendWebhook({ embeds: [buildVaultSummaryEmbed(e.source, null, false)] });
   }
 }
 
@@ -95,9 +95,8 @@ function sendSelectedRowToDiscord() {
     sendWebhook({ embeds: [buildTransactionEmbed(ss, values)] });
     ss.toast("ส่งการ์ดรายการบัญชีเข้า Discord เรียบร้อยแล้ว", CONFIG.GUILD_NAME, 3);
   } else if (sheetName === CONFIG.SHEETS.ITEMS) {
-    const values = sheet.getRange(row, 1, 1, 11).getValues()[0];
-    sendWebhook({ embeds: [buildItemEmbed(values), buildVaultSummaryEmbed(ss)] });
-    ss.toast("ส่งการ์ดรายการไอเทม + ตารางสรุปคลังเข้า Discord เรียบร้อยแล้ว", CONFIG.GUILD_NAME, 3);
+    sendWebhook({ embeds: [buildVaultSummaryEmbed(ss, null, false)] });
+    ss.toast("ส่งตารางสรุปคลังไอเทมเข้า Discord เรียบร้อยแล้ว", CONFIG.GUILD_NAME, 3);
   } else {
     SpreadsheetApp.getUi().alert(`คำสั่งนี้ใช้ได้เฉพาะในแท็บ ${CONFIG.SHEETS.TRANSACTIONS} หรือ ${CONFIG.SHEETS.ITEMS}`);
   }
@@ -204,7 +203,7 @@ function buildTransactionEmbed(ss, values) {
   return embed;
 }
 
-function buildVaultSummaryEmbed(ss) {
+function buildVaultSummaryEmbed(ss, recentUpdates, hasImageAttachment) {
   const rows = readSheetObjects(ss, CONFIG.SHEETS.ITEMS);
   const map = {};
 
@@ -238,22 +237,33 @@ function buildVaultSummaryEmbed(ss) {
   const totalSold = list.reduce((s, a) => s + a.sold, 0);
   const currentBalance = computeCurrentBalance(ss);
 
-  const lines = list.slice(0, 25).map((a, idx) => {
-    const pricePart = (a.buyPrice > 0 || a.sellPrice > 0)
-      ? ` | รับ ${a.buyPrice > 0 ? formatNum(a.buyPrice) : "-"} / ขาย ${a.sellPrice > 0 ? formatNum(a.sellPrice) : "-"}`
-      : "";
-    return `\`${String(idx + 1).padStart(2, "0")}.\` **${a.name}** — คงเหลือ **${formatNum(a.remaining)}** | ขายแล้ว **${formatNum(a.sold)}**${pricePart}`;
-  });
+  let desc = `\`\`\`fix\nเงินสะสมกองกลาง: ${formatNum(currentBalance)} ${CONFIG.CURRENCY}\n\`\`\``;
+
+  if (Array.isArray(recentUpdates) && recentUpdates.length) {
+    const updText = recentUpdates.map((u) => {
+      const isOut = u.status === "ขายแล้ว" || u.status === "ยืมอยู่" || u.status === "จองแล้ว";
+      return `${isOut ? "▫" : "▪"} **${u.itemName}** (${isOut ? "-" : "+"}${formatNum(u.quantity)} • ${u.status})`;
+    }).join("\n");
+    desc += `**อัปเดตล่าสุด:**\n${updText}`;
+  } else if (!hasImageAttachment) {
+    const lines = list.slice(0, 20).map((a, idx) =>
+      `\`${String(idx + 1).padStart(2, "0")}\` **${a.name}** — คงเหลือ **${formatNum(a.remaining)}** • ขายแล้ว **${formatNum(a.sold)}**`
+    );
+    desc += lines.length ? lines.join("\n") : "ยังไม่มีรายการไอเทมในคลัง";
+  }
 
   return {
     author: baseAuthor(),
-    title: `✦ ตารางสรุปคลังไอเทมกิลด์ ${CONFIG.GUILD_NAME} (${list.length} รายการ)`,
-    description: `\`\`\`fix\nเงินสะสมกองกลาง: ${formatNum(currentBalance)} ${CONFIG.CURRENCY}\n\`\`\`` +
-      (lines.length ? lines.join("\n") : "ยังไม่มีรายการไอเทมในคลัง") +
-      `\n──────────────────────────\nคงเหลือรวม **${formatNum(totalRem)}** ชิ้น  •  ขายแล้วรวม **${formatNum(totalSold)}** ชิ้น`,
+    title: `✦ คลังไอเทมกองกลางกิลด์ ${CONFIG.GUILD_NAME}`,
+    description: desc,
     color: 0xf5b942,
     thumbnail: { url: ASSETS.RABBIT_MERCHANT },
-    footer: baseFooter("Oriental Guild Vault Summary"),
+    fields: [
+      { name: "รายการสินค้า", value: `**${list.length}** รายการ`, inline: true },
+      { name: "คงเหลือรวม", value: `**${formatNum(totalRem)}** ชิ้น`, inline: true },
+      { name: "ขายแล้วรวม", value: `**${formatNum(totalSold)}** ชิ้น`, inline: true }
+    ],
+    footer: baseFooter("Oriental Guild Vault"),
     timestamp: new Date().toISOString()
   };
 }
@@ -299,7 +309,7 @@ function buildItemEmbed(values) {
   return embed;
 }
 
-function buildVaultSummaryEmbed(ss) {
+function buildVaultSummaryEmbed(ss, recentUpdates, hasImageAttachment) {
   const rows = readSheetObjects(ss, CONFIG.SHEETS.ITEMS);
   const map = {};
 
@@ -333,22 +343,33 @@ function buildVaultSummaryEmbed(ss) {
   const totalSold = list.reduce((s, a) => s + a.sold, 0);
   const currentBalance = computeCurrentBalance(ss);
 
-  const lines = list.slice(0, 25).map((a, idx) => {
-    const pricePart = (a.buyPrice > 0 || a.sellPrice > 0)
-      ? ` | รับ ${a.buyPrice > 0 ? formatNum(a.buyPrice) : "-"} / ขาย ${a.sellPrice > 0 ? formatNum(a.sellPrice) : "-"}`
-      : "";
-    return `\`${String(idx + 1).padStart(2, "0")}.\` **${a.name}** — คงเหลือ **${formatNum(a.remaining)}** | ขายแล้ว **${formatNum(a.sold)}**${pricePart}`;
-  });
+  let desc = `\`\`\`fix\nเงินสะสมกองกลาง: ${formatNum(currentBalance)} ${CONFIG.CURRENCY}\n\`\`\``;
+
+  if (Array.isArray(recentUpdates) && recentUpdates.length) {
+    const updText = recentUpdates.map((u) => {
+      const isOut = u.status === "ขายแล้ว" || u.status === "ยืมอยู่" || u.status === "จองแล้ว";
+      return `${isOut ? "▫" : "▪"} **${u.itemName}** (${isOut ? "-" : "+"}${formatNum(u.quantity)} • ${u.status})`;
+    }).join("\n");
+    desc += `**อัปเดตล่าสุด:**\n${updText}`;
+  } else if (!hasImageAttachment) {
+    const lines = list.slice(0, 20).map((a, idx) =>
+      `\`${String(idx + 1).padStart(2, "0")}\` **${a.name}** — คงเหลือ **${formatNum(a.remaining)}** • ขายแล้ว **${formatNum(a.sold)}**`
+    );
+    desc += lines.length ? lines.join("\n") : "ยังไม่มีรายการไอเทมในคลัง";
+  }
 
   return {
     author: baseAuthor(),
-    title: `✦ ตารางสรุปคลังไอเทมกิลด์ ${CONFIG.GUILD_NAME} (${list.length} รายการ)`,
-    description: `\`\`\`fix\nเงินสะสมกองกลาง: ${formatNum(currentBalance)} ${CONFIG.CURRENCY}\n\`\`\`` +
-      (lines.length ? lines.join("\n") : "ยังไม่มีรายการไอเทมในคลัง") +
-      `\n──────────────────────────\nคงเหลือรวม **${formatNum(totalRem)}** ชิ้น  •  ขายแล้วรวม **${formatNum(totalSold)}** ชิ้น`,
+    title: `✦ คลังไอเทมกองกลางกิลด์ ${CONFIG.GUILD_NAME}`,
+    description: desc,
     color: 0xf5b942,
     thumbnail: { url: ASSETS.RABBIT_MERCHANT },
-    footer: baseFooter("Oriental Guild Vault Summary"),
+    fields: [
+      { name: "รายการสินค้า", value: `**${list.length}** รายการ`, inline: true },
+      { name: "คงเหลือรวม", value: `**${formatNum(totalRem)}** ชิ้น`, inline: true },
+      { name: "ขายแล้วรวม", value: `**${formatNum(totalSold)}** ชิ้น`, inline: true }
+    ],
+    footer: baseFooter("Oriental Guild Vault"),
     timestamp: new Date().toISOString()
   };
 }
@@ -562,7 +583,18 @@ function doPost(e) {
     }
 
     if (data.action === "add_item") {
-      const result = handleAddItem(data);
+      const result = handleAddItemsBatch({
+        items: [data],
+        sendDiscord: data.sendDiscord,
+        vaultTableBase64: data.vaultTableBase64
+      });
+      return ContentService
+        .createTextOutput(JSON.stringify(result))
+        .setMimeType(ContentService.MimeType.JSON);
+    }
+
+    if (data.action === "add_items_batch") {
+      const result = handleAddItemsBatch(data);
       return ContentService
         .createTextOutput(JSON.stringify(result))
         .setMimeType(ContentService.MimeType.JSON);
@@ -667,82 +699,76 @@ function handleAddTransaction(data) {
   return { ok: true, txId, proofUrl, discordSent };
 }
 
-function handleAddItem(data) {
+function handleAddItemsBatch(data) {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const sheet = ss.getSheetByName(CONFIG.SHEETS.ITEMS);
   if (!sheet) throw new Error(`ไม่พบแท็บ ${CONFIG.SHEETS.ITEMS}`);
 
-  const itemName = String(data.itemName || "").trim();
-  const category = String(data.category || "อื่นๆ").trim();
-  const quantity = Math.abs(parseNum(data.quantity));
-  const holder = String(data.holder || "เหรัญญิกกิลด์").trim();
-  const buyPrice = Math.abs(parseNum(data.buyPrice));
-  const sellPrice = Math.abs(parseNum(data.sellPrice));
-  const status = String(data.status || "พร้อมใช้").trim();
-  const note = String(data.note || "").trim();
+  const list = Array.isArray(data.items) ? data.items : [];
+  if (!list.length) throw new Error("ไม่มีรายการไอเทมที่จะบันทึก");
 
-  if (!itemName || !quantity || quantity <= 0) {
-    throw new Error("กรุณาระบุชื่อไอเทมและจำนวนให้ครบ");
-  }
-
-  const itemId = generateNextId(sheet, "IT");
   const today = Utilities.formatDate(new Date(), "Asia/Bangkok", "yyyy-MM-dd");
+  const savedIds = [];
+  const recentUpdates = [];
 
-  let proofUrl = String(data.proofUrl || "").trim();
-  let proofBlob = null;
+  list.forEach((it) => {
+    const itemName = String(it.itemName || "").trim();
+    const quantity = Math.abs(parseNum(it.quantity));
+    if (!itemName || !quantity || quantity <= 0) return;
 
-  if (data.proofBase64) {
-    const isJpeg = /^data:image\/jpe?g/i.test(String(data.proofBase64));
-    const mimeType = isJpeg ? "image/jpeg" : "image/png";
-    const ext = isJpeg ? "jpg" : "png";
-    const cleanB64 = String(data.proofBase64).replace(/^data:image\/\w+;base64,/, "");
-    proofBlob = Utilities.newBlob(Utilities.base64Decode(cleanB64), mimeType, `${itemId}-proof.${ext}`);
+    const category = String(it.category || "อื่นๆ").trim();
+    const holder = String(it.holder || "เหรัญญิกกิลด์").trim();
+    const buyPrice = Math.abs(parseNum(it.buyPrice));
+    const sellPrice = Math.abs(parseNum(it.sellPrice));
+    const status = String(it.status || "พร้อมใช้").trim();
+    const note = String(it.note || "").trim();
+    const itemId = generateNextId(sheet, "IT");
 
-    try {
-      const folderName = "Oriental Guild Proofs";
-      const folders = DriveApp.getFoldersByName(folderName);
-      const folder = folders.hasNext() ? folders.next() : DriveApp.createFolder(folderName);
-      const file = folder.createFile(proofBlob);
-      file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
-      proofUrl = `https://drive.google.com/file/d/${file.getId()}/view`;
-    } catch (_) {
-      // ข้ามถ้ายังไม่ได้เปิดสิทธิ์ DriveApp
+    let proofUrl = String(it.proofUrl || "").trim();
+    if (it.proofBase64) {
+      try {
+        const isJpeg = /^data:image\/jpe?g/i.test(String(it.proofBase64));
+        const mimeType = isJpeg ? "image/jpeg" : "image/png";
+        const ext = isJpeg ? "jpg" : "png";
+        const cleanB64 = String(it.proofBase64).replace(/^data:image\/\w+;base64,/, "");
+        const proofBlob = Utilities.newBlob(Utilities.base64Decode(cleanB64), mimeType, `${itemId}-proof.${ext}`);
+        const folderName = "Oriental Guild Proofs";
+        const folders = DriveApp.getFoldersByName(folderName);
+        const folder = folders.hasNext() ? folders.next() : DriveApp.createFolder(folderName);
+        const file = folder.createFile(proofBlob);
+        file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+        proofUrl = `https://drive.google.com/file/d/${file.getId()}/view`;
+      } catch (_) {}
     }
-  }
 
-  const rowValues = [itemId, itemName, category, quantity, holder, status, today, proofUrl, note, buyPrice || "", sellPrice || ""];
-  sheet.appendRow(rowValues);
+    sheet.appendRow([itemId, itemName, category, quantity, holder, status, today, proofUrl, note, buyPrice || "", sellPrice || ""]);
+    savedIds.push(itemId);
+    recentUpdates.push({ itemId, itemName, quantity, status });
+  });
+
+  if (!savedIds.length) throw new Error("ไม่มีรายการไอเทมที่ถูกต้อง");
 
   let discordSent = false;
   if (data.sendDiscord && isWebhookConfigured()) {
-    const itemEmbed = buildItemEmbed(rowValues);
-    const summaryEmbed = buildVaultSummaryEmbed(ss);
-    const multipart = {};
-    let fileIdx = 0;
-
-    if (proofBlob) {
-      itemEmbed.image = { url: `attachment://${proofBlob.getName()}` };
-      multipart[`files[${fileIdx++}]`] = proofBlob;
-    }
-
-    if (data.vaultTableBase64) {
-      const cleanTable = String(data.vaultTableBase64).replace(/^data:image\/\w+;base64,/, "");
-      const tableBlob = Utilities.newBlob(Utilities.base64Decode(cleanTable), "image/jpeg", `vault-summary-${today}.jpg`);
-      summaryEmbed.image = { url: `attachment://${tableBlob.getName()}` };
-      multipart[`files[${fileIdx++}]`] = tableBlob;
-    }
-
+    const hasImg = Boolean(data.vaultTableBase64);
+    const summaryEmbed = buildVaultSummaryEmbed(ss, recentUpdates, hasImg);
     const payloadObj = {
       username: `${CONFIG.GUILD_NAME} Guild Treasury`,
       avatar_url: ASSETS.CREST,
-      embeds: [itemEmbed, summaryEmbed]
+      embeds: [summaryEmbed]
     };
 
-    if (fileIdx > 0) {
-      multipart.payload_json = JSON.stringify(payloadObj);
+    if (hasImg) {
+      const cleanTable = String(data.vaultTableBase64).replace(/^data:image\/\w+;base64,/, "");
+      const tableBlob = Utilities.newBlob(Utilities.base64Decode(cleanTable), "image/jpeg", `vault-summary-${today}.jpg`);
+      summaryEmbed.image = { url: `attachment://${tableBlob.getName()}` };
+
       const hookRes = UrlFetchApp.fetch(CONFIG.DISCORD_WEBHOOK_URL, {
         method: "post",
-        payload: multipart,
+        payload: {
+          payload_json: JSON.stringify(payloadObj),
+          "files[0]": tableBlob
+        },
         muteHttpExceptions: true
       });
       if (hookRes.getResponseCode() >= 300) {
@@ -754,14 +780,15 @@ function handleAddItem(data) {
     discordSent = true;
   }
 
-  return { ok: true, itemId, proofUrl, discordSent };
+  return { ok: true, savedCount: savedIds.length, itemId: savedIds[0], savedIds, discordSent };
 }
 
 function handleSendVaultTable(data) {
   if (!isWebhookConfigured()) throw new Error("ยังไม่ได้ตั้งค่า DISCORD_WEBHOOK_URL");
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const today = Utilities.formatDate(new Date(), "Asia/Bangkok", "yyyy-MM-dd");
-  const summaryEmbed = buildVaultSummaryEmbed(ss);
+  const hasImg = Boolean(data && data.vaultTableBase64);
+  const summaryEmbed = buildVaultSummaryEmbed(ss, null, hasImg);
 
   const payloadObj = {
     username: `${CONFIG.GUILD_NAME} Guild Treasury`,

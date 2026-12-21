@@ -54,6 +54,7 @@
   let txProofBase64 = "";
   let itemProofBase64 = "";
   let itemExistingProofUrl = "";
+  let itemBatchQueue = [];
   let publicLogFilter = "all";
   let publicLogShowAll = false;
 
@@ -1338,11 +1339,91 @@
     $("itemHolderInput").value = localStorage.getItem("oriental_recorder_name") || CFG.treasurerName || "เหรัญญิกกิลด์";
     document.querySelectorAll(".item-status-pill").forEach((p) => p.classList.toggle("active", p.dataset.itemStatus === "พร้อมใช้"));
     clearItemProof();
+    itemBatchQueue = [];
+    renderItemBatchQueue();
     const st = $("itemFormStatus");
     if (st) { st.textContent = ""; st.className = "gxp-discord-status"; }
     modal.classList.add("open");
     modal.setAttribute("aria-hidden", "false");
     setTimeout(() => { $("itemNameInput").focus(); }, 60);
+  }
+
+  function readCurrentItemFormDraft() {
+    const itemName = ($("itemNameInput").value || "").trim();
+    const quantity = parseNumber($("itemQtyInput").value);
+    if (!itemName || !quantity || quantity <= 0) return null;
+    return {
+      itemName,
+      quantity,
+      category: ($("itemCategoryInput").value || "อื่นๆ").trim(),
+      holder: ($("itemHolderInput").value || CFG.treasurerName || "เหรัญญิกกิลด์").trim(),
+      buyPrice: parseNumber($("itemBuyPriceInput").value),
+      sellPrice: parseNumber($("itemSellPriceInput").value),
+      status: $("itemStatusInput").value || "พร้อมใช้",
+      note: ($("itemNoteInput").value || "").trim(),
+      proofUrl: itemProofBase64 ? "" : itemExistingProofUrl,
+      proofBase64: itemProofBase64
+    };
+  }
+
+  function renderItemBatchQueue() {
+    const listEl = $("itemBatchQueueList");
+    const badgeEl = $("itemQueueCountBadge");
+    const submitBtn = $("btnSubmitItem");
+    if (!listEl || !badgeEl) return;
+
+    if (!itemBatchQueue.length) {
+      listEl.style.display = "none";
+      listEl.innerHTML = "";
+      badgeEl.style.display = "none";
+      if (submitBtn) submitBtn.textContent = "บันทึกไอเทม";
+      return;
+    }
+
+    badgeEl.style.display = "inline-block";
+    badgeEl.textContent = `ในคิว ${itemBatchQueue.length} รายการ`;
+    if (submitBtn) submitBtn.textContent = `บันทึกทั้งหมด (${itemBatchQueue.length} รายการ)`;
+
+    listEl.style.display = "flex";
+    listEl.innerHTML = itemBatchQueue.map((it, idx) => {
+      const thumb = it.proofBase64 || (it.proofUrl ? toDisplayImageUrl(it.proofUrl) : findCatalogIcon(it.itemName)) || "assets/vault-reliquary.jpg";
+      return `
+        <div class="batch-queue-row">
+          <div class="batch-queue-left">
+            <img src="${escapeHtml(thumb)}" alt="" onerror="this.src='assets/vault-reliquary.jpg'" />
+            <div>
+              <strong>${escapeHtml(it.itemName)}</strong> × <strong>${it.quantity}</strong>
+              <span class="badge ${getStatusBadgeClass(it.status)}" style="margin-left: 6px;">${escapeHtml(it.status)}</span>
+            </div>
+          </div>
+          <button type="button" class="batch-queue-remove" data-remove-queue="${idx}" title="ลบออกจากคิว">✕</button>
+        </div>
+      `;
+    }).join("");
+  }
+
+  function addCurrentItemToQueue() {
+    const statusEl = $("itemFormStatus");
+    const draft = readCurrentItemFormDraft();
+    if (!draft) {
+      statusEl.className = "gxp-discord-status err";
+      statusEl.textContent = "กรุณากรอกชื่อไอเทมและจำนวนก่อนเพิ่มเข้าคิว";
+      $("itemNameInput").focus();
+      return;
+    }
+    itemBatchQueue.push(draft);
+    renderItemBatchQueue();
+
+    // รีเซ็ตเฉพาะช่องรายการ (คงผู้ถือครองและสถานะไว้ให้กรอกต่อไวๆ)
+    $("itemNameInput").value = "";
+    $("itemQtyInput").value = "";
+    $("itemBuyPriceInput").value = "";
+    $("itemSellPriceInput").value = "";
+    $("itemNoteInput").value = "";
+    clearItemProof();
+    statusEl.className = "gxp-discord-status ok";
+    statusEl.textContent = `เพิ่ม "${draft.itemName}" เข้าคิวแล้ว (รวม ${itemBatchQueue.length} รายการ)`;
+    $("itemNameInput").focus();
   }
 
   function closeItemModal() {
@@ -1463,7 +1544,9 @@
 
   // ---------- Render Dark-Gold Vault Summary Table JPEG (with Item Icons) for Discord ----------
   async function buildVaultTableBase64(extraNewItem) {
-    const stacked = computeStackedShopItems(extraNewItem ? [extraNewItem] : null);
+    // รองรับส่ง previewRows เป็น array หรือ object เดียว
+    const extraList = Array.isArray(extraNewItem) ? extraNewItem : (extraNewItem ? [extraNewItem] : null);
+    const stacked = computeStackedShopItems(extraList);
     if (!stacked.length) return "";
 
     stacked.sort((a, b) => (b.remainingQty > 0 ? 1 : 0) - (a.remainingQty > 0 ? 1 : 0) || b.remainingQty - a.remainingQty);
@@ -1490,14 +1573,20 @@
     const ctx = canvas.getContext("2d");
     ctx.scale(scale, scale);
 
-    // พื้นหลังกรมเข้มสไตล์ Oriental
-    ctx.fillStyle = "#0b1120";
+    // พื้นหลังกรมเข้มไล่เฉด + กรอบทอง 2 ชั้นสไตล์ Oriental
+    const bgGrad = ctx.createLinearGradient(0, 0, width, height);
+    bgGrad.addColorStop(0, "#0a1020");
+    bgGrad.addColorStop(0.5, "#101a32");
+    bgGrad.addColorStop(1, "#090f1d");
+    ctx.fillStyle = bgGrad;
     ctx.fillRect(0, 0, width, height);
 
-    // กรอบทอง
-    ctx.strokeStyle = "rgba(245, 185, 66, 0.5)";
+    ctx.strokeStyle = "rgba(245, 185, 66, 0.65)";
     ctx.lineWidth = 2;
-    ctx.strokeRect(12, 12, width - 24, height - 24);
+    ctx.strokeRect(10, 10, width - 20, height - 20);
+    ctx.strokeStyle = "rgba(245, 185, 66, 0.22)";
+    ctx.lineWidth = 1;
+    ctx.strokeRect(16, 16, width - 32, height - 32);
 
     const totalRem = stacked.reduce((s, i) => s + i.remainingQty, 0);
     const totalSold = stacked.reduce((s, i) => s + i.soldQty, 0);
@@ -1505,21 +1594,28 @@
 
     // หัวเรื่อง
     ctx.fillStyle = "#fde68a";
-    ctx.font = "700 24px Prompt, sans-serif";
+    ctx.font = "700 25px Prompt, sans-serif";
     ctx.textAlign = "left";
-    ctx.fillText(`สรุปคลังไอเทมกิลด์ ${CFG.guildName || "Oriental"}`, padX, 50);
+    ctx.fillText(`✦ ตารางคลังไอเทมกิลด์ ${CFG.guildName || "Oriental"}`, padX, 48);
 
     ctx.fillStyle = "#9aa9c4";
     ctx.font = "400 14px Prompt, sans-serif";
-    ctx.fillText(`ทั้งหมด ${stacked.length} รายการ  •  คงเหลือรวม ${totalRem.toLocaleString("th-TH")} ชิ้น  •  ขายแล้วรวม ${totalSold.toLocaleString("th-TH")} ชิ้น`, padX, 74);
+    ctx.fillText(`สินค้า ${stacked.length} รายการ  •  คงเหลือรวม ${totalRem.toLocaleString("th-TH")} ชิ้น  •  ขายแล้วรวม ${totalSold.toLocaleString("th-TH")} ชิ้น`, padX, 74);
+
+    // กล่องยอดเงินสะสมกองกลางมุมขวาบน
+    ctx.fillStyle = "rgba(34, 197, 94, 0.14)";
+    ctx.fillRect(width - padX - 310, 22, 310, 56);
+    ctx.strokeStyle = "rgba(74, 222, 128, 0.45)";
+    ctx.lineWidth = 1;
+    ctx.strokeRect(width - padX - 310, 22, 310, 56);
 
     ctx.textAlign = "right";
+    ctx.fillStyle = "#86efac";
+    ctx.font = "500 12px Prompt, sans-serif";
+    ctx.fillText(`เงินสะสมกองกลาง • อัปเดต ${new Date().toLocaleDateString("th-TH")}`, width - padX - 12, 42);
     ctx.fillStyle = "#4ade80";
-    ctx.font = "700 19px Prompt, sans-serif";
-    ctx.fillText(`เงินสะสมกองกลาง: ${formatMoney(currentBalance)}`, width - padX, 48);
-    ctx.fillStyle = "#9aa9c4";
-    ctx.font = "400 13px Prompt, sans-serif";
-    ctx.fillText(`อัปเดต ${new Date().toLocaleDateString("th-TH")}`, width - padX, 72);
+    ctx.font = "700 20px Prompt, sans-serif";
+    ctx.fillText(formatMoney(currentBalance), width - padX - 12, 68);
 
     const tableW = width - padX * 2;
     const cols = [
@@ -1691,57 +1787,46 @@
       return;
     }
 
-    const itemName = ($("itemNameInput").value || "").trim();
-    const quantity = parseNumber($("itemQtyInput").value);
-    const category = ($("itemCategoryInput").value || "อื่นๆ").trim();
-    const holder = ($("itemHolderInput").value || "").trim();
-    const buyPrice = parseNumber($("itemBuyPriceInput").value);
-    const sellPrice = parseNumber($("itemSellPriceInput").value);
-    const status = $("itemStatusInput").value || "พร้อมใช้";
-    const note = ($("itemNoteInput").value || "").trim();
-    const sendDiscord = $("itemSendDiscord").checked;
+    const itemsToSave = [...itemBatchQueue];
+    const currentDraft = readCurrentItemFormDraft();
+    if (currentDraft) itemsToSave.push(currentDraft);
 
-    if (!itemName || !quantity || quantity <= 0 || !holder) {
+    if (!itemsToSave.length) {
       statusEl.className = "gxp-discord-status err";
-      statusEl.textContent = "กรุณากรอกชื่อไอเทม จำนวน และผู้ถือครองให้ครบ";
+      statusEl.textContent = "กรุณากรอกชื่อไอเทมและจำนวนอย่างน้อย 1 รายการ";
       return;
     }
 
+    const sendDiscord = $("itemSendDiscord").checked;
     const origText = btn.textContent;
     btn.disabled = true;
-    btn.textContent = "กำลังบันทึก...";
+    btn.textContent = `กำลังบันทึก (${itemsToSave.length} รายการ)...`;
     statusEl.className = "gxp-discord-status";
-    statusEl.textContent = "กำลังบันทึกไอเทมลง Google Sheets...";
+    statusEl.textContent = "กำลังบันทึกข้อมูลลง Google Sheets และสร้างตารางคลัง...";
 
     try {
-      const previewNewRow = {
+      const today = new Date().toISOString().slice(0, 10);
+      const previewRows = itemsToSave.map((it) => ({
         ItemID: "NEW",
-        ItemName: itemName,
-        Category: category,
-        Quantity: quantity,
-        Holder: holder,
-        Status: status,
-        UpdatedDate: new Date().toISOString().slice(0, 10),
-        ProofURL: itemExistingProofUrl,
-        Note: note,
-        BuyPrice: buyPrice,
-        SellPrice: sellPrice
-      };
+        ItemName: it.itemName,
+        Category: it.category,
+        Quantity: it.quantity,
+        Holder: it.holder,
+        Status: it.status,
+        UpdatedDate: today,
+        ProofURL: it.proofUrl,
+        Note: it.note,
+        BuyPrice: it.buyPrice,
+        SellPrice: it.sellPrice
+      }));
+
+      const vaultTableBase64 = sendDiscord ? await buildVaultTableBase64(previewRows) : "";
 
       const payload = {
-        action: "add_item",
-        itemName,
-        quantity,
-        category,
-        holder,
-        buyPrice,
-        sellPrice,
-        status,
-        note,
+        action: "add_items_batch",
+        items: itemsToSave,
         sendDiscord,
-        proofUrl: itemProofBase64 ? "" : itemExistingProofUrl,
-        proofBase64: itemProofBase64,
-        vaultTableBase64: sendDiscord ? await buildVaultTableBase64(previewNewRow) : ""
+        vaultTableBase64
       };
 
       const res = await fetch(scriptUrl, {
@@ -1760,7 +1845,7 @@
       }
 
       statusEl.className = "gxp-discord-status ok";
-      statusEl.textContent = `บันทึก ${json.itemId || "สำเร็จ"} เรียบร้อยแล้ว`;
+      statusEl.textContent = `บันทึกครบ ${json.savedCount || itemsToSave.length} รายการเรียบร้อยแล้ว`;
 
       setTimeout(() => {
         closeItemModal();
@@ -2036,7 +2121,19 @@
       });
     }
     if ($("btnRemoveItemProof")) $("btnRemoveItemProof").addEventListener("click", clearItemProof);
-    if ($("itemForm")) $("itemForm").addEventListener("submit", submitQuickItem);
+    if ($("btnAddItemToQueue")) $("btnAddItemToQueue").addEventListener("click", addCurrentItemToQueue);
+    if ($("itemBatchQueueList")) {
+      $("itemBatchQueueList").addEventListener("click", (e) => {
+        const rm = e.target.closest("[data-remove-queue]");
+        if (!rm) return;
+        itemBatchQueue.splice(Number(rm.dataset.removeQueue), 1);
+        renderItemBatchQueue();
+      });
+    }
+    if ($("itemForm")) {
+      $("itemForm").setAttribute("novalidate", "novalidate");
+      $("itemForm").addEventListener("submit", submitQuickItem);
+    }
 
     // Searchable Item Picker Dropdown (เลือกไอเทมเดิม -> เติมหมวดหมู่/ราคา/รูปอัตโนมัติ)
     const itemNameInput = $("itemNameInput");
