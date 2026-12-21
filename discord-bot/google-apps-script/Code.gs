@@ -63,7 +63,7 @@ function onSheetEditNotify(e) {
 
     sendWebhook({ embeds: [buildTransactionEmbed(e.source, values)] });
   } else if (sheetName === CONFIG.SHEETS.ITEMS) {
-    const values = sheet.getRange(row, 1, 1, 9).getValues()[0];
+    const values = sheet.getRange(row, 1, 1, 11).getValues()[0];
     const [, itemName, , qtyVal] = values;
     if (!itemName || qtyVal === "" || qtyVal === null) return;
 
@@ -94,7 +94,7 @@ function sendSelectedRowToDiscord() {
     sendWebhook({ embeds: [buildTransactionEmbed(ss, values)] });
     ss.toast("ส่งการ์ดรายการบัญชีเข้า Discord เรียบร้อยแล้ว", CONFIG.GUILD_NAME, 3);
   } else if (sheetName === CONFIG.SHEETS.ITEMS) {
-    const values = sheet.getRange(row, 1, 1, 9).getValues()[0];
+    const values = sheet.getRange(row, 1, 1, 11).getValues()[0];
     sendWebhook({ embeds: [buildItemEmbed(values)] });
     ss.toast("ส่งการ์ดรายการไอเทมเข้า Discord เรียบร้อยแล้ว", CONFIG.GUILD_NAME, 3);
   } else {
@@ -197,13 +197,24 @@ function buildTransactionEmbed(ss, values) {
 }
 
 function buildItemEmbed(values) {
-  const [itemId, itemName, category, qtyVal, holder, status, updatedDate, proofUrl, note] = values;
+  const [itemId, itemName, category, qtyVal, holder, status, updatedDate, proofUrl, note, buyPriceVal, sellPriceVal] = values;
   const dateText = updatedDate instanceof Date
     ? Utilities.formatDate(updatedDate, "Asia/Bangkok", "yyyy-MM-dd")
     : String(updatedDate || "-");
 
   const statusText = String(status || "พร้อมใช้").trim();
   const color = statusText === "พร้อมใช้" ? 0x38bdf8 : (statusText === "ยืมอยู่" ? 0xf59e0b : 0xa78bfa);
+  const buyPrice = parseNum(buyPriceVal);
+  const sellPrice = parseNum(sellPriceVal);
+
+  const fields = [
+    { name: "สถานะ", value: `\`${statusText}\``, inline: true },
+    { name: "หมวดหมู่", value: String(category || "-"), inline: true },
+    { name: "ผู้ถือครอง", value: `**${String(holder || "-")}**`, inline: true },
+    { name: "อัปเดตล่าสุด", value: `\`${dateText}\``, inline: true }
+  ];
+  if (buyPrice > 0) fields.push({ name: "ราคารับซื้อ", value: `**${formatNum(buyPrice)} ${CONFIG.CURRENCY}**`, inline: true });
+  if (sellPrice > 0) fields.push({ name: "ราคาขาย", value: `**${formatNum(sellPrice)} ${CONFIG.CURRENCY}**`, inline: true });
 
   const embed = {
     author: baseAuthor(),
@@ -211,12 +222,7 @@ function buildItemEmbed(values) {
     description: `**${String(itemName || "-")}**  × **${formatNum(parseNum(qtyVal))}**\n──────────────────────────`,
     color: color,
     thumbnail: { url: ASSETS.RABBIT_MERCHANT },
-    fields: [
-      { name: "สถานะ", value: `\`${statusText}\``, inline: true },
-      { name: "หมวดหมู่", value: String(category || "-"), inline: true },
-      { name: "ผู้ถือครอง", value: `**${String(holder || "-")}**`, inline: true },
-      { name: "อัปเดตล่าสุด", value: `\`${dateText}\``, inline: true }
-    ],
+    fields: fields,
     footer: baseFooter("Oriental Guild Vault"),
     timestamp: new Date().toISOString()
   };
@@ -540,6 +546,8 @@ function handleAddItem(data) {
   const category = String(data.category || "อื่นๆ").trim();
   const quantity = Math.abs(parseNum(data.quantity));
   const holder = String(data.holder || "เหรัญญิกกิลด์").trim();
+  const buyPrice = Math.abs(parseNum(data.buyPrice));
+  const sellPrice = Math.abs(parseNum(data.sellPrice));
   const status = String(data.status || "พร้อมใช้").trim();
   const note = String(data.note || "").trim();
 
@@ -572,7 +580,7 @@ function handleAddItem(data) {
     }
   }
 
-  const rowValues = [itemId, itemName, category, quantity, holder, status, today, proofUrl, note];
+  const rowValues = [itemId, itemName, category, quantity, holder, status, today, proofUrl, note, buyPrice || "", sellPrice || ""];
   sheet.appendRow(rowValues);
 
   let discordSent = false;

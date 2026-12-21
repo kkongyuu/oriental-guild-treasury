@@ -265,7 +265,9 @@
       Status: String(r.Status || r["สถานะ"] || "พร้อมใช้").trim(),
       UpdatedDate: String(r.UpdatedDate || r["อัปเดตล่าสุด"] || "-").trim(),
       ProofURL: String(r.ProofURL || r["หลักฐาน"] || "").trim(),
-      Note: String(r.Note || r["หมายเหตุ"] || "").trim()
+      Note: String(r.Note || r["หมายเหตุ"] || "").trim(),
+      BuyPrice: parseNumber(r.BuyPrice ?? r["ราคารับซื้อ"]),
+      SellPrice: parseNumber(r.SellPrice ?? r["ราคาขาย"])
     }));
   }
 
@@ -364,6 +366,7 @@
 
   function renderAll() {
     populateDynamicFilters();
+    renderShop();
     renderDashboard();
     renderLedger();
     renderVault();
@@ -391,6 +394,13 @@
     vaultCatSel.innerHTML = `<option value="">หมวดหมู่: ทั้งหมด</option>` + itemCats.map((c) => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join("");
     vaultCatSel.value = prevVaultCat;
 
+    const shopCatSel = $("shopCategoryFilter");
+    if (shopCatSel) {
+      const prevShopCat = shopCatSel.value;
+      shopCatSel.innerHTML = `<option value="">หมวดหมู่: ทั้งหมด</option>` + itemCats.map((c) => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join("");
+      shopCatSel.value = prevShopCat;
+    }
+
     // เติมรายชื่อสมาชิกเข้า datalist สำหรับฟอร์มบันทึกรายการด่วน
     const memberDl = $("memberDatalist");
     if (memberDl) {
@@ -400,6 +410,131 @@
       ].filter((m) => m && m !== "-"))].sort();
       memberDl.innerHTML = members.map((m) => `<option value="${escapeHtml(m)}"></option>`).join("");
     }
+  }
+
+  // ---------- Public Shopping Mall ----------
+  function renderShop() {
+    const grid = $("shopGrid");
+    if (!grid) return;
+
+    const readyCount = state.items.filter((i) => i.Status === "พร้อมใช้").length;
+    if ($("shopHeroCount")) $("shopHeroCount").textContent = `${state.items.length} รายการ`;
+    if ($("shopReadyCount")) $("shopReadyCount").textContent = readyCount;
+    if ($("shopTotalCount")) $("shopTotalCount").textContent = state.items.length;
+
+    const q = (($("shopSearch") && $("shopSearch").value) || "").trim().toLowerCase();
+    const cat = ($("shopCategoryFilter") && $("shopCategoryFilter").value) || "";
+    const status = ($("shopStatusFilter") && $("shopStatusFilter").value) || "";
+    const sortBy = ($("shopSortFilter") && $("shopSortFilter").value) || "default";
+
+    let filtered = state.items.filter((item) => {
+      if (cat && item.Category !== cat) return false;
+      if (status && item.Status !== status) return false;
+      if (q) {
+        const hay = `${item.ItemID} ${item.ItemName} ${item.Category} ${item.Note} ${item.Status}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+
+    if (sortBy === "sell_desc") {
+      filtered = [...filtered].sort((a, b) => b.SellPrice - a.SellPrice);
+    } else if (sortBy === "sell_asc") {
+      filtered = [...filtered].sort((a, b) => (a.SellPrice || Infinity) - (b.SellPrice || Infinity));
+    } else if (sortBy === "buy_desc") {
+      filtered = [...filtered].sort((a, b) => b.BuyPrice - a.BuyPrice);
+    }
+
+    if (!filtered.length) {
+      grid.innerHTML = `<div class="shop-empty">ยังไม่มีรายการสินค้าในตลาดกิลด์</div>`;
+      return;
+    }
+
+    grid.innerHTML = filtered.map((item) => {
+      const hasProof = Boolean(item.ProofURL);
+      const imgSrc = hasProof ? toDisplayImageUrl(item.ProofURL) : "assets/vault-reliquary.jpg";
+      const statusLabel = item.Status === "พร้อมใช้" ? "พร้อมขาย" : item.Status;
+      const buyText = item.BuyPrice > 0 ? formatMoney(item.BuyPrice) : "สอบถาม";
+      const sellText = item.SellPrice > 0 ? formatMoney(item.SellPrice) : "สอบถาม";
+
+      return `
+        <article class="shop-card">
+          <div class="shop-card-media ${hasProof ? "is-clickable btn-proof" : ""}"
+            ${hasProof ? `data-proof-url="${escapeHtml(item.ProofURL)}" data-proof-title="${escapeHtml(item.ItemName)}" data-proof-meta="คงเหลือ ${item.Quantity} • รับซื้อ ${escapeHtml(buyText)} • ขาย ${escapeHtml(sellText)}"` : ""}>
+            <img src="${escapeHtml(imgSrc)}" alt="${escapeHtml(item.ItemName)}" loading="lazy" onerror="this.src='assets/vault-reliquary.jpg'" />
+            <div class="shop-card-badges">
+              <span class="shop-cat-tag">${escapeHtml(item.Category)}</span>
+              <span class="badge ${getStatusBadgeClass(item.Status)}">${escapeHtml(statusLabel)}</span>
+            </div>
+            <span class="shop-stock-pill">คงเหลือ ${item.Quantity.toLocaleString("th-TH")}</span>
+          </div>
+          <div class="shop-card-body">
+            <h3 class="shop-item-title">${escapeHtml(item.ItemName)}</h3>
+            <p class="shop-item-note">${escapeHtml(item.Note || `รหัส ${item.ItemID}`)}</p>
+            <div class="shop-price-grid">
+              <div class="shop-price-box buy-box">
+                <span class="shop-price-label">ราคารับซื้อ</span>
+                <span class="shop-price-val">${escapeHtml(buyText)}</span>
+              </div>
+              <div class="shop-price-box sell-box">
+                <span class="shop-price-label">ราคาขาย</span>
+                <span class="shop-price-val">${escapeHtml(sellText)}</span>
+              </div>
+            </div>
+          </div>
+        </article>
+      `;
+    }).join("");
+  }
+
+  // ---------- Admin Passcode Lock ----------
+  function isAdminUnlocked() {
+    return sessionStorage.getItem("oriental_admin_unlocked") === "1";
+  }
+
+  function applyAdminState() {
+    const unlocked = isAdminUnlocked();
+    document.body.classList.toggle("admin-unlocked", unlocked);
+    if (!unlocked) {
+      switchTab("shop");
+    }
+  }
+
+  function openAdminLoginModal() {
+    const modal = $("adminLoginModal");
+    if (!modal) return;
+    $("adminPasscodeInput").value = "";
+    $("adminLoginError").textContent = "";
+    modal.classList.add("open");
+    modal.setAttribute("aria-hidden", "false");
+    setTimeout(() => { $("adminPasscodeInput").focus(); }, 60);
+  }
+
+  function closeAdminLoginModal() {
+    const modal = $("adminLoginModal");
+    if (!modal) return;
+    modal.classList.remove("open");
+    modal.setAttribute("aria-hidden", "true");
+  }
+
+  function handleAdminLoginSubmit(e) {
+    e.preventDefault();
+    const entered = ($("adminPasscodeInput").value || "").trim();
+    const expected = String(CFG.adminPasscode || "123456789").trim();
+    if (entered === expected) {
+      sessionStorage.setItem("oriental_admin_unlocked", "1");
+      closeAdminLoginModal();
+      applyAdminState();
+      switchTab("dashboard");
+    } else {
+      $("adminLoginError").textContent = "รหัสผ่านไม่ถูกต้อง";
+      $("adminPasscodeInput").select();
+    }
+  }
+
+  function handleAdminLogout() {
+    sessionStorage.removeItem("oriental_admin_unlocked");
+    applyAdminState();
   }
 
   function renderDashboard() {
@@ -632,7 +767,7 @@
 
     const tbody = $("vaultTableBody");
     if (!filtered.length) {
-      tbody.innerHTML = `<tr><td colspan="9" class="empty-cell">ไม่พบรายการไอเทม</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="11" class="empty-cell">ไม่พบรายการไอเทม</td></tr>`;
       return;
     }
 
@@ -642,6 +777,8 @@
         <td><strong>${escapeHtml(item.ItemName)}</strong></td>
         <td>${escapeHtml(item.Category)}</td>
         <td class="text-right num"><strong>${item.Quantity.toLocaleString("th-TH")}</strong></td>
+        <td class="text-right num">${item.BuyPrice > 0 ? formatMoney(item.BuyPrice) : "-"}</td>
+        <td class="text-right num" style="color: var(--gold-bright);">${item.SellPrice > 0 ? formatMoney(item.SellPrice) : "-"}</td>
         <td>${escapeHtml(item.Holder)}</td>
         <td class="text-center"><span class="badge ${getStatusBadgeClass(item.Status)}">${escapeHtml(item.Status)}</span></td>
         <td class="num">${escapeHtml(item.UpdatedDate)}</td>
@@ -790,6 +927,10 @@
   }
 
   function switchTab(tabName) {
+    if (tabName !== "shop" && !isAdminUnlocked()) {
+      openAdminLoginModal();
+      return;
+    }
     document.querySelectorAll(".nav-tab").forEach((btn) => {
       const active = btn.dataset.tab === tabName;
       btn.classList.toggle("active", active);
@@ -1013,6 +1154,8 @@
     const quantity = parseNumber($("itemQtyInput").value);
     const category = ($("itemCategoryInput").value || "อื่นๆ").trim();
     const holder = ($("itemHolderInput").value || "").trim();
+    const buyPrice = parseNumber($("itemBuyPriceInput").value);
+    const sellPrice = parseNumber($("itemSellPriceInput").value);
     const status = $("itemStatusInput").value || "พร้อมใช้";
     const note = ($("itemNoteInput").value || "").trim();
     const sendDiscord = $("itemSendDiscord").checked;
@@ -1036,6 +1179,8 @@
         quantity,
         category,
         holder,
+        buyPrice,
+        sellPrice,
         status,
         note,
         sendDiscord,
@@ -1095,6 +1240,25 @@
       $(id).addEventListener("input", renderVault);
       $(id).addEventListener("change", renderVault);
     });
+
+    ["shopSearch", "shopCategoryFilter", "shopStatusFilter", "shopSortFilter"].forEach((id) => {
+      if ($(id)) {
+        $(id).addEventListener("input", renderShop);
+        $(id).addEventListener("change", renderShop);
+      }
+    });
+
+    // Admin Login / Logout events
+    if ($("btnAdminLogin")) $("btnAdminLogin").addEventListener("click", openAdminLoginModal);
+    if ($("btnAdminLogout")) $("btnAdminLogout").addEventListener("click", handleAdminLogout);
+    if ($("adminLoginClose")) $("adminLoginClose").addEventListener("click", closeAdminLoginModal);
+    if ($("adminLoginCancel")) $("adminLoginCancel").addEventListener("click", closeAdminLoginModal);
+    if ($("adminLoginModal")) {
+      $("adminLoginModal").addEventListener("click", (e) => {
+        if (e.target === $("adminLoginModal")) closeAdminLoginModal();
+      });
+    }
+    if ($("adminLoginForm")) $("adminLoginForm").addEventListener("submit", handleAdminLoginSubmit);
 
     $("memberSearch").addEventListener("input", renderLeaderboard);
     $("duesStatusFilter").addEventListener("change", renderDues);
@@ -1186,6 +1350,7 @@
         closeProofModal();
         closeTxModal();
         closeItemModal();
+        closeAdminLoginModal();
       }
     });
   }
@@ -1193,5 +1358,6 @@
   spawnHeroParticles();
   renderHeaderAndAudit();
   bindEvents();
+  applyAdminState();
   loadAllData();
 })();

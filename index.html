@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=20261221-2" />
+  <link rel="stylesheet" href="styles.css?v=20261221-4" />
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 </head>
@@ -49,19 +49,33 @@
             </p>
 
             <div class="hero-actions">
-              <button id="btnOpenTxModal" class="btn btn-gold">+ บันทึกรายรับ / รายจ่าย</button>
+              <button id="btnOpenTxModal" class="btn btn-gold admin-only">+ บันทึกรายรับ / รายจ่าย</button>
               <button id="btnRefresh" class="btn btn-glass" title="รีเฟรชข้อมูล">
                 <span class="btn-icon">↻</span> รีเฟรช
               </button>
-              <a id="btnOpenSheet" class="btn btn-glass" href="#" target="_blank" rel="noopener noreferrer" style="display: none;">
+              <a id="btnOpenSheet" class="btn btn-glass admin-only" href="#" target="_blank" rel="noopener noreferrer" style="display: none;">
                 <span class="btn-icon">↗</span> Google Sheets
               </a>
+              <button id="btnAdminLogin" class="btn btn-gold public-only">เข้าสู่ระบบเหรัญญิก</button>
+              <button id="btnAdminLogout" class="btn btn-glass admin-only">ล็อกระบบ</button>
             </div>
           </div>
         </div>
 
-        <!-- Treasury Balance Card (12 Tails Rabbit Merchant) -->
-        <div class="hero-treasury-card hero-merchant-card">
+        <!-- Public Shopping Mall Spotlight (Visible before login) -->
+        <div class="hero-treasury-card hero-merchant-card public-only">
+          <div class="merchant-hero-frame">
+            <img src="assets/rabbit-merchant-hd.jpg" alt="น้องกระต่ายค้า 12 หาง" class="merchant-hero-img" />
+          </div>
+          <div class="hero-treasury-info">
+            <span class="hero-treasury-label">ตลาดซื้อ-ขายคลังกิลด์ Oriental</span>
+            <div class="hero-treasury-value" id="shopHeroCount">0 รายการ</div>
+            <span class="hero-treasury-sub" id="shopHeroSub">ตรวจสอบราคารับซื้อและราคาขายล่าสุด</span>
+          </div>
+        </div>
+
+        <!-- Treasury Balance Card (Admin Only) -->
+        <div class="hero-treasury-card hero-merchant-card admin-only">
           <div class="merchant-hero-frame">
             <img src="assets/rabbit-merchant-hd.jpg" alt="น้องกระต่ายค้า 12 หาง" class="merchant-hero-img" />
           </div>
@@ -78,11 +92,12 @@
     <header class="sticky-nav-wrap">
       <nav class="nav-tabs" role="tablist" aria-label="เมนูหลัก">
         <div class="nav-tabs-inner">
-          <button class="nav-tab active" data-tab="dashboard" role="tab" aria-selected="true">ภาพรวม</button>
-          <button class="nav-tab" data-tab="ledger" role="tab" aria-selected="false">รายรับ-รายจ่าย</button>
-          <button class="nav-tab" data-tab="vault" role="tab" aria-selected="false">คลังไอเทม</button>
-          <button class="nav-tab" data-tab="members" role="tab" aria-selected="false">บริจาค & ค่าบำรุง</button>
-          <button class="nav-tab" data-tab="gxp" role="tab" aria-selected="false">คำนวณรางวัล GXP (OCR)</button>
+          <button class="nav-tab active" data-tab="shop" role="tab" aria-selected="true">ตลาดกิลด์ (Shopping)</button>
+          <button class="nav-tab admin-only" data-tab="dashboard" role="tab" aria-selected="false">ภาพรวม</button>
+          <button class="nav-tab admin-only" data-tab="ledger" role="tab" aria-selected="false">รายรับ-รายจ่าย</button>
+          <button class="nav-tab admin-only" data-tab="vault" role="tab" aria-selected="false">คลังไอเทม</button>
+          <button class="nav-tab admin-only" data-tab="members" role="tab" aria-selected="false">บริจาค & ค่าบำรุง</button>
+          <button class="nav-tab admin-only" data-tab="gxp" role="tab" aria-selected="false">คำนวณรางวัล GXP (OCR)</button>
         </div>
       </nav>
     </header>
@@ -96,8 +111,45 @@
         </div>
       </div>
 
-      <!-- TAB 1: DASHBOARD -->
-      <section id="tab-dashboard" class="tab-panel active">
+      <!-- TAB 0: PUBLIC SHOPPING MALL -->
+      <section id="tab-shop" class="tab-panel active">
+        <div class="shop-toolbar card ornate-card">
+          <div class="shop-toolbar-top">
+            <div>
+              <h2>Oriental Guild Shopping Mall</h2>
+              <span class="card-hint">ราคารับซื้อ-ราคาขายไอเทมกลางของกิลด์ Oriental (อัปเดตเรียลไทม์)</span>
+            </div>
+            <div class="shop-quick-stats">
+              <span class="vault-chip chip-ready">พร้อมซื้อ-ขาย <strong id="shopReadyCount">0</strong></span>
+              <span class="vault-chip">ทั้งหมด <strong id="shopTotalCount">0</strong> รายการ</span>
+            </div>
+          </div>
+
+          <div class="filters-bar" style="margin-bottom: 0; margin-top: 14px;">
+            <input type="search" id="shopSearch" class="input" placeholder="ค้นหาชื่อไอเทม, หมวดหมู่, หมายเหตุ..." />
+            <select id="shopCategoryFilter" class="select">
+              <option value="">หมวดหมู่: ทั้งหมด</option>
+            </select>
+            <select id="shopStatusFilter" class="select">
+              <option value="">สถานะ: ทั้งหมด</option>
+              <option value="พร้อมใช้">พร้อมใช้ / พร้อมขาย</option>
+              <option value="จองแล้ว">จองแล้ว</option>
+              <option value="ยืมอยู่">ยืมอยู่</option>
+            </select>
+            <select id="shopSortFilter" class="select">
+              <option value="default">เรียงตาม: ล่าสุด</option>
+              <option value="sell_desc">ราคาขาย: สูง → ต่ำ</option>
+              <option value="sell_asc">ราคาขาย: ต่ำ → สูง</option>
+              <option value="buy_desc">ราคารับซื้อ: สูง → ต่ำ</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="shopGrid" class="shop-grid"></div>
+      </section>
+
+      <!-- TAB 1: DASHBOARD (ADMIN) -->
+      <section id="tab-dashboard" class="tab-panel admin-only">
         <div class="kpi-grid">
           <article class="kpi-card kpi-gold">
             <div class="kpi-top">
@@ -185,7 +237,7 @@
       </section>
 
       <!-- TAB 2: LEDGER -->
-      <section id="tab-ledger" class="tab-panel">
+      <section id="tab-ledger" class="tab-panel admin-only">
         <article class="card ornate-card">
           <div class="card-header card-header-wrap">
             <h2>บัญชีรายรับ-รายจ่าย</h2>
@@ -237,7 +289,7 @@
       </section>
 
       <!-- TAB 3: GUILD VAULT -->
-      <section id="tab-vault" class="tab-panel">
+      <section id="tab-vault" class="tab-panel admin-only">
         <div class="vault-spotlight">
           <div class="vault-art-wrap vault-merchant-frame">
             <img src="assets/rabbit-merchant-hd.jpg" alt="น้องกระต่ายค้า คลังกิลด์ Oriental" class="vault-art vault-merchant-img" />
@@ -284,6 +336,8 @@
                   <th>ชื่อไอเทม</th>
                   <th>หมวดหมู่</th>
                   <th class="text-right">จำนวน</th>
+                  <th class="text-right">ราคารับซื้อ</th>
+                  <th class="text-right">ราคาขาย</th>
                   <th>ผู้ถือครอง</th>
                   <th class="text-center">สถานะ</th>
                   <th>อัปเดตล่าสุด</th>
@@ -298,7 +352,7 @@
       </section>
 
       <!-- TAB 4: MEMBERS & LEADERBOARD -->
-      <section id="tab-members" class="tab-panel">
+      <section id="tab-members" class="tab-panel admin-only">
         <div class="podium-grid" id="podiumGrid"></div>
 
         <article class="card ornate-card">
@@ -355,7 +409,7 @@
       </section>
 
       <!-- TAB 5: GXP OCR & REWARD CALCULATOR -->
-      <section id="tab-gxp" class="tab-panel">
+      <section id="tab-gxp" class="tab-panel admin-only">
         <div class="gxp-top-grid">
           <article class="card ornate-card">
             <div class="card-header card-header-wrap">
@@ -474,6 +528,32 @@
     <footer class="footer">
       <p>Oriental Guild Treasury • 12 Tails Online (Server Tailsx)</p>
     </footer>
+  </div>
+
+  <!-- Admin Passcode Modal -->
+  <div id="adminLoginModal" class="modal-overlay" aria-hidden="true">
+    <div class="modal-dialog admin-login-dialog" role="dialog" aria-modal="true" aria-labelledby="adminLoginTitle">
+      <div class="modal-header">
+        <div>
+          <h3 id="adminLoginTitle">เข้าสู่ระบบเหรัญญิก</h3>
+          <p class="modal-meta">กรอกรหัสผ่านเพื่อเข้าถึงบัญชีคลังกิลด์ คลังไอเทม และระบบ OCR</p>
+        </div>
+        <button id="adminLoginClose" class="modal-close" aria-label="ปิด">✕</button>
+      </div>
+      <form id="adminLoginForm">
+        <div class="modal-body tx-modal-body">
+          <label class="field-group">
+            <span>รหัสผ่านผู้ดูแลคลัง</span>
+            <input type="password" id="adminPasscodeInput" class="input" placeholder="กรอกรหัสผ่าน..." autocomplete="current-password" required />
+          </label>
+          <p id="adminLoginError" class="gxp-discord-status err" style="margin-top: 8px;"></p>
+        </div>
+        <div class="modal-footer">
+          <button type="button" id="adminLoginCancel" class="btn btn-secondary">ยกเลิก</button>
+          <button type="submit" class="btn btn-gold">ปลดล็อกระบบ</button>
+        </div>
+      </form>
+    </div>
   </div>
 
   <!-- Quick Add Transaction Modal -->
@@ -612,6 +692,16 @@
               <span>ผู้ถือครอง (ID) *</span>
               <input type="text" id="itemHolderInput" class="input" list="memberDatalist" placeholder="เช่น เหรัญญิก, Boomduol" required />
             </label>
+
+            <label class="field-group">
+              <span>ราคารับซื้อ (GILL)</span>
+              <input type="number" id="itemBuyPriceInput" class="input" placeholder="เช่น 50000" min="0" step="any" />
+            </label>
+
+            <label class="field-group">
+              <span>ราคาขาย (GILL)</span>
+              <input type="number" id="itemSellPriceInput" class="input" placeholder="เช่น 75000" min="0" step="any" />
+            </label>
           </div>
 
           <div class="tx-form-grid" style="margin-top: 12px;">
@@ -674,8 +764,8 @@
     </div>
   </div>
 
-  <script src="config.js?v=20261221-2"></script>
-  <script src="app.js?v=20261221-2"></script>
-  <script src="ocr-gxp.js?v=20261221-2"></script>
+  <script src="config.js?v=20261221-4"></script>
+  <script src="app.js?v=20261221-4"></script>
+  <script src="ocr-gxp.js?v=20261221-4"></script>
 </body>
 </html>

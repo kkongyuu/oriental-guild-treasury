@@ -11,6 +11,9 @@ window.GUILD_CONFIG = {
   // URL ของ Google Apps Script Web App (ลงท้ายด้วย /exec) สำหรับบันทึกผล OCR ลงชีตและส่ง Discord
   appsScriptUrl: "https://script.google.com/macros/s/AKfycbzORc3ArCZXNUvC4Z2hI7RNFWJVmlUZsZhrZeK9ZqVOCIEP83cPYo7q-y0JQWkAkCC5/exec",
 
+  // รหัสผ่านสำหรับปลดล็อกเมนูเหรัญญิก (ค่าเริ่มต้น 1-9: "123456789")
+  adminPasscode: "123456789",
+
   sheets: {
     transactions: "Transactions",
     items: "Items",
