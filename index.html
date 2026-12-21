@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=20261221-16" />
+  <link rel="stylesheet" href="styles.css?v=20261221-17" />
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 </head>
@@ -139,6 +139,44 @@
         </div>
 
         <div id="shopGrid" class="shop-grid"></div>
+
+        <!-- Public Read-Only Activity Log (Money & Items) -->
+        <article class="card ornate-card public-log-card">
+          <div class="card-header card-header-wrap">
+            <div>
+              <h2>ประวัติความเคลื่อนไหวคลังกิลด์ (เงิน & ไอเทม)</h2>
+              <span class="card-hint">ตรวจสอบรายการรับ-จ่ายเงินและไอเทมเข้า-ออกล่าสุดได้ทุกคน</span>
+            </div>
+            <div class="public-log-controls">
+              <div class="public-log-pills" role="tablist" aria-label="กรองประวัติ">
+                <button type="button" class="log-pill active" data-log-filter="all">ทั้งหมด</button>
+                <button type="button" class="log-pill" data-log-filter="money">เงินกองกลาง</button>
+                <button type="button" class="log-pill" data-log-filter="item">ไอเทมกองกลาง</button>
+              </div>
+              <input type="search" id="publicLogSearch" class="input input-sm" placeholder="ค้นหาสมาชิก, ไอเทม, รายละเอียด..." />
+            </div>
+          </div>
+
+          <div class="table-responsive">
+            <table class="data-table compact">
+              <thead>
+                <tr>
+                  <th>วันที่</th>
+                  <th>หมวด</th>
+                  <th>สถานะ / ประเภท</th>
+                  <th>รายการ / รายละเอียด</th>
+                  <th>ผู้เกี่ยวข้อง</th>
+                  <th class="text-right">จำนวน / ยอดเงิน</th>
+                  <th class="text-center">หลักฐาน</th>
+                </tr>
+              </thead>
+              <tbody id="publicLogBody"></tbody>
+            </table>
+          </div>
+          <div id="publicLogFooter" class="public-log-footer" style="display: none;">
+            <button id="btnTogglePublicLogAll" class="btn btn-sm btn-secondary">ดูรายการทั้งหมด</button>
+          </div>
+        </article>
       </section>
 
       <!-- TAB 1: DASHBOARD (ADMIN) -->
@@ -825,9 +863,9 @@
     </button>
   </aside>
 
-  <script src="config.js?v=20261221-16"></script>
-  <script src="items-catalog.js?v=20261221-16"></script>
-  <script src="app.js?v=20261221-16"></script>
-  <script src="ocr-gxp.js?v=20261221-16"></script>
+  <script src="config.js?v=20261221-17"></script>
+  <script src="items-catalog.js?v=20261221-17"></script>
+  <script src="app.js?v=20261221-17"></script>
+  <script src="ocr-gxp.js?v=20261221-17"></script>
 </body>
 </html>

@@ -54,6 +54,8 @@
   let txProofBase64 = "";
   let itemProofBase64 = "";
   let itemExistingProofUrl = "";
+  let publicLogFilter = "all";
+  let publicLogShowAll = false;
 
   const $ = (id) => document.getElementById(id);
 
@@ -369,6 +371,7 @@
   function renderAll() {
     populateDynamicFilters();
     renderShop();
+    renderPublicLog();
     renderDashboard();
     renderLedger();
     renderVault();
@@ -604,6 +607,103 @@
         </article>
       `;
     }).join("");
+  }
+
+  // ---------- Public Read-Only Movement Log (Money + Items) ----------
+  function renderPublicLog() {
+    const tbody = $("publicLogBody");
+    if (!tbody) return;
+
+    const q = (($("publicLogSearch") && $("publicLogSearch").value) || "").trim().toLowerCase();
+    const combined = [];
+
+    if (publicLogFilter === "all" || publicLogFilter === "money") {
+      state.transactions.forEach((tx, idx) => {
+        combined.push({
+          kind: "money",
+          kindLabel: "เงินกองกลาง",
+          date: tx.Date || "",
+          order: idx,
+          badgeClass: getTypeBadgeClass(tx.Type),
+          statusLabel: tx.Type,
+          title: tx.Description,
+          sub: `${tx.ID} • ${tx.Category}${tx.Note ? ` • ${tx.Note}` : ""}`,
+          member: tx.Member,
+          amountHtml: `<span class="${tx.SignedAmount >= 0 ? "amt-plus" : "amt-minus"}">${formatMoney(tx.SignedAmount, true)}</span>`,
+          proofUrl: tx.ProofURL,
+          proofTitle: `${tx.ID}: ${tx.Description}`,
+          proofMeta: `${tx.Date} • ${tx.Member} • ${formatMoney(tx.SignedAmount, true)}`
+        });
+      });
+    }
+
+    if (publicLogFilter === "all" || publicLogFilter === "item") {
+      state.items.forEach((it, idx) => {
+        const isOut = it.Status === "ขายแล้ว" || it.Status === "ยืมอยู่" || it.Status === "จองแล้ว";
+        const statusText = it.Status === "พร้อมใช้" ? "รับเข้าคลัง" : it.Status;
+        combined.push({
+          kind: "item",
+          kindLabel: "ไอเทมกองกลาง",
+          date: it.UpdatedDate && it.UpdatedDate !== "-" ? it.UpdatedDate : "",
+          order: idx,
+          badgeClass: getStatusBadgeClass(it.Status),
+          statusLabel: statusText,
+          title: it.ItemName,
+          sub: `${it.ItemID} • ${it.Category}${it.Note ? ` • ${it.Note}` : ""}`,
+          member: it.Holder,
+          amountHtml: `<span class="${isOut ? "amt-minus" : "amt-plus"}">${isOut ? "-" : "+"}${it.Quantity.toLocaleString("th-TH")} ชิ้น</span>`,
+          proofUrl: it.ProofURL || findCatalogIcon(it.ItemName),
+          proofTitle: `${it.ItemID}: ${it.ItemName}`,
+          proofMeta: `${it.UpdatedDate} • ${statusText} • จำนวน ${it.Quantity} ชิ้น`
+        });
+      });
+    }
+
+    let filtered = combined.filter((row) => {
+      if (!q) return true;
+      const hay = `${row.date} ${row.kindLabel} ${row.statusLabel} ${row.title} ${row.sub} ${row.member}`.toLowerCase();
+      return hay.includes(q);
+    });
+
+    // เรียงจากวันที่ใหม่สุดไปเก่าสุด
+    filtered.sort((a, b) => {
+      if (a.date !== b.date) return b.date.localeCompare(a.date);
+      return b.order - a.order;
+    });
+
+    const limit = 20;
+    const footer = $("publicLogFooter");
+    const toggleBtn = $("btnTogglePublicLogAll");
+    const visible = publicLogShowAll ? filtered : filtered.slice(0, limit);
+
+    if (footer && toggleBtn) {
+      if (filtered.length > limit) {
+        footer.style.display = "block";
+        toggleBtn.textContent = publicLogShowAll ? "ย่อแสดง 20 รายการล่าสุด" : `ดูทั้งหมด (${filtered.length} รายการ)`;
+      } else {
+        footer.style.display = "none";
+      }
+    }
+
+    if (!visible.length) {
+      tbody.innerHTML = `<tr><td colspan="7" class="empty-cell">ยังไม่มีประวัติรายการ</td></tr>`;
+      return;
+    }
+
+    tbody.innerHTML = visible.map((row) => `
+      <tr>
+        <td class="num">${escapeHtml(row.date || "-")}</td>
+        <td><span class="badge ${row.kind === "money" ? "badge-donate" : "badge-reserved"}">${escapeHtml(row.kindLabel)}</span></td>
+        <td><span class="badge ${row.badgeClass}">${escapeHtml(row.statusLabel)}</span></td>
+        <td>
+          <strong>${escapeHtml(row.title)}</strong>
+          <span class="sub-note">${escapeHtml(row.sub)}</span>
+        </td>
+        <td>${escapeHtml(row.member || "-")}</td>
+        <td class="text-right num">${row.amountHtml}</td>
+        <td class="text-center">${renderProofButton(row.proofUrl, row.proofTitle, row.proofMeta)}</td>
+      </tr>
+    `).join("");
   }
 
   // ---------- Admin Passcode Lock ----------
@@ -1766,6 +1866,28 @@
         $(id).addEventListener("change", renderShop);
       }
     });
+
+    // Public Log filter & search
+    document.querySelectorAll(".log-pill").forEach((pill) => {
+      pill.addEventListener("click", () => {
+        publicLogFilter = pill.dataset.logFilter || "all";
+        publicLogShowAll = false;
+        document.querySelectorAll(".log-pill").forEach((p) => p.classList.toggle("active", p === pill));
+        renderPublicLog();
+      });
+    });
+    if ($("publicLogSearch")) {
+      $("publicLogSearch").addEventListener("input", () => {
+        publicLogShowAll = false;
+        renderPublicLog();
+      });
+    }
+    if ($("btnTogglePublicLogAll")) {
+      $("btnTogglePublicLogAll").addEventListener("click", () => {
+        publicLogShowAll = !publicLogShowAll;
+        renderPublicLog();
+      });
+    }
 
     // Admin Login / Logout events
     if ($("btnAdminLogin")) $("btnAdminLogin").addEventListener("click", openAdminLoginModal);

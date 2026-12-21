@@ -1611,6 +1611,54 @@ body.admin-unlocked .public-only {
   border-radius: var(--radius);
 }
 
+/* ================= PUBLIC ACTIVITY LOG ================= */
+.public-log-card {
+  margin-top: 24px;
+}
+
+.public-log-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.public-log-pills {
+  display: inline-flex;
+  background: rgba(8, 12, 22, 0.72);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 3px;
+  gap: 4px;
+}
+
+.log-pill {
+  background: none;
+  border: none;
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: 0.8rem;
+  font-weight: 500;
+  padding: 5px 12px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.log-pill:hover {
+  color: #fff;
+}
+
+.log-pill.active {
+  background: var(--gold-soft);
+  color: var(--gold-bright);
+}
+
+.public-log-footer {
+  margin-top: 14px;
+  text-align: center;
+}
+
 @media (max-width: 1120px) {
   .shop-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
