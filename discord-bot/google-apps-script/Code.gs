@@ -726,19 +726,7 @@ function handleAddItemsBatch(data) {
 
     let proofUrl = String(it.proofUrl || "").trim();
     if (it.proofBase64) {
-      try {
-        const isJpeg = /^data:image\/jpe?g/i.test(String(it.proofBase64));
-        const mimeType = isJpeg ? "image/jpeg" : "image/png";
-        const ext = isJpeg ? "jpg" : "png";
-        const cleanB64 = String(it.proofBase64).replace(/^data:image\/\w+;base64,/, "");
-        const proofBlob = Utilities.newBlob(Utilities.base64Decode(cleanB64), mimeType, `${itemId}-proof.${ext}`);
-        const folderName = "Oriental Guild Proofs";
-        const folders = DriveApp.getFoldersByName(folderName);
-        const folder = folders.hasNext() ? folders.next() : DriveApp.createFolder(folderName);
-        const file = folder.createFile(proofBlob);
-        file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
-        proofUrl = `https://drive.google.com/file/d/${file.getId()}/view`;
-      } catch (_) {}
+      proofUrl = saveProofImageSafe(it.proofBase64, `${itemId}-proof`);
     }
 
     sheet.appendRow([itemId, itemName, category, quantity, holder, status, today, proofUrl, note, buyPrice || "", sellPrice || ""]);
@@ -841,17 +829,7 @@ function handleUpdateItemPrice(data) {
 
   let finalProofUrl = String(data.proofUrl || "").trim();
   if (data.proofBase64) {
-    const isJpeg = /^data:image\/jpe?g/i.test(String(data.proofBase64));
-    const mimeType = isJpeg ? "image/jpeg" : "image/png";
-    const ext = isJpeg ? "jpg" : "png";
-    const cleanB64 = String(data.proofBase64).replace(/^data:image\/\w+;base64,/, "");
-    const imgBlob = Utilities.newBlob(Utilities.base64Decode(cleanB64), mimeType, `${itemId}-icon.${ext}`);
-    const folderName = "Oriental Guild Proofs";
-    const folders = DriveApp.getFoldersByName(folderName);
-    const folder = folders.hasNext() ? folders.next() : DriveApp.createFolder(folderName);
-    const file = folder.createFile(imgBlob);
-    file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
-    finalProofUrl = `https://drive.google.com/file/d/${file.getId()}/view`;
+    finalProofUrl = saveProofImageSafe(data.proofBase64, `${itemId}-icon`);
   }
 
   if (data.proofBase64 || data.proofUrl !== undefined) {
@@ -859,6 +837,28 @@ function handleUpdateItemPrice(data) {
   }
 
   return { ok: true, itemId, buyPrice, sellPrice, proofUrl: finalProofUrl };
+}
+
+function saveProofImageSafe(base64DataUrl, baseName) {
+  const raw = String(base64DataUrl || "").trim();
+  if (!raw) return "";
+  try {
+    const isJpeg = /^data:image\/jpe?g/i.test(raw);
+    const mimeType = isJpeg ? "image/jpeg" : "image/png";
+    const ext = isJpeg ? "jpg" : "png";
+    const cleanB64 = raw.replace(/^data:image\/\w+;base64,/, "");
+    const imgBlob = Utilities.newBlob(Utilities.base64Decode(cleanB64), mimeType, `${baseName}.${ext}`);
+    const folderName = "Oriental Guild Proofs";
+    const folders = DriveApp.getFoldersByName(folderName);
+    const folder = folders.hasNext() ? folders.next() : DriveApp.createFolder(folderName);
+    const file = folder.createFile(imgBlob);
+    file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+    return `https://drive.google.com/file/d/${file.getId()}/view`;
+  } catch (_) {
+    // Fallback กรณียังไม่ได้เปิดสิทธิ์ DriveApp: เก็บเป็น Data URL ขนาดเบาลงเซลล์โดยตรงเพื่อให้แสดงผลได้ทันที
+    if (raw.length < 48000) return raw;
+    return "";
+  }
 }
 
 function handleSaveGxpRewards(data) {

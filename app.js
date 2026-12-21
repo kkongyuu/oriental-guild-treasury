@@ -1214,13 +1214,13 @@
     if (img) img.src = "";
   }
 
-  function compressImageFile(file) {
+  function compressImageFile(file, maxSideOverride, qualityOverride) {
     return new Promise((resolve, reject) => {
       const img = new Image();
       const url = URL.createObjectURL(file);
       img.onload = () => {
         URL.revokeObjectURL(url);
-        const maxSide = 1200;
+        const maxSide = maxSideOverride || 1200;
         let w = img.width;
         let h = img.height;
         if (w > maxSide || h > maxSide) {
@@ -1232,7 +1232,7 @@
         canvas.width = w;
         canvas.height = h;
         canvas.getContext("2d").drawImage(img, 0, 0, w, h);
-        resolve(canvas.toDataURL("image/jpeg", 0.85));
+        resolve(canvas.toDataURL("image/jpeg", qualityOverride || 0.85));
       };
       img.onerror = (err) => { URL.revokeObjectURL(url); reject(err); };
       img.src = url;
@@ -1524,7 +1524,8 @@
   async function handleItemProofFile(file) {
     if (!file || !file.type.startsWith("image/")) return;
     try {
-      itemProofBase64 = await compressImageFile(file);
+      // ย่อขนาดไอคอนไอเทมให้คมชัดและขนาดเบา (~6-15KB) เพื่อบันทึกได้เสมอ
+      itemProofBase64 = await compressImageFile(file, 240, 0.82);
       $("itemProofPreviewImg").src = itemProofBase64;
       $("itemProofPreviewWrap").style.display = "flex";
     } catch (err) {
@@ -1874,7 +1875,7 @@
   async function handleEditItemImgFile(file) {
     if (!file || !file.type.startsWith("image/")) return;
     try {
-      editItemImgBase64 = await compressImageFile(file);
+      editItemImgBase64 = await compressImageFile(file, 240, 0.82);
       $("editItemImgPreview").src = editItemImgBase64;
       $("editItemImgPreviewWrap").style.display = "flex";
     } catch (err) {
