@@ -724,6 +724,7 @@ function handleAddItemsBatch(data) {
     if (!itemName || !quantity || quantity <= 0) return;
 
     const category = String(it.category || "อื่นๆ").trim();
+    const donor = String(it.donor || "").trim();
     const holder = String(it.holder || "เหรัญญิกกิลด์").trim();
     const buyPrice = Math.abs(parseNum(it.buyPrice));
     const sellPrice = Math.abs(parseNum(it.sellPrice));
@@ -736,7 +737,7 @@ function handleAddItemsBatch(data) {
       proofUrl = saveProofImageSafe(it.proofBase64, `${itemId}-proof`);
     }
 
-    sheet.appendRow([itemId, itemName, category, quantity, holder, status, today, proofUrl, note, buyPrice || "", sellPrice || ""]);
+    sheet.appendRow([itemId, itemName, category, quantity, holder, status, today, proofUrl, note, buyPrice || "", sellPrice || "", donor]);
     savedIds.push(itemId);
     recentUpdates.push({ itemId, itemName, quantity, status, proofUrl, proofBase64: it.proofBase64 || "" });
   });
@@ -861,6 +862,9 @@ function handleUpdateItemPrice(data) {
 
   if (data.proofBase64 || data.proofUrl !== undefined) {
     sheet.getRange(targetRow, 8).setValue(finalProofUrl);
+  }
+  if (data.donor !== undefined) {
+    sheet.getRange(targetRow, 12).setValue(String(data.donor || "").trim());
   }
 
   return { ok: true, itemId, buyPrice, sellPrice, proofUrl: finalProofUrl };

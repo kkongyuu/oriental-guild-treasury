@@ -44,6 +44,7 @@
     transactions: [],
     items: [],
     dues: [],
+    gxpMembers: [],
     filteredTransactions: [],
     isLive: false,
     lastSync: null
@@ -274,7 +275,8 @@
       ProofURL: String(r.ProofURL || r["หลักฐาน"] || "").trim(),
       Note: String(r.Note || r["หมายเหตุ"] || "").trim(),
       BuyPrice: parseNumber(r.BuyPrice ?? r["ราคารับซื้อ"]),
-      SellPrice: parseNumber(r.SellPrice ?? r["ราคาขาย"])
+      SellPrice: parseNumber(r.SellPrice ?? r["ราคาขาย"]),
+      Donor: String(r.Donor || r["ผู้บริจาค"] || "").trim()
     }));
   }
 
@@ -324,12 +326,15 @@
 
       let itemRows = [];
       let duesRows = [];
+      let gxpRows = [];
       try { itemRows = await fetchSheetTab(sheetId, CFG.sheets?.items || "Items"); } catch (_) { itemRows = []; }
       try { duesRows = await fetchSheetTab(sheetId, CFG.sheets?.dues || "Dues"); } catch (_) { duesRows = []; }
+      try { gxpRows = await fetchSheetTab(sheetId, CFG.sheets?.gxpRewards || "GXP_Rewards"); } catch (_) { gxpRows = []; }
 
       state.transactions = mapTransactionRows(txRows);
       state.items = mapItemRows(itemRows);
       state.dues = mapDuesRows(duesRows);
+      state.gxpMembers = [...new Set(gxpRows.map((r) => String(r.Member || r["ชื่อสมาชิก"] || "").trim()).filter((m) => m && m !== "-"))];
       state.isLive = true;
       state.lastSync = new Date();
 
@@ -420,10 +425,15 @@
     // เติมรายชื่อสมาชิกเข้า datalist สำหรับฟอร์มบันทึกรายการด่วน
     const memberDl = $("memberDatalist");
     if (memberDl) {
+      let cachedOcrMembers = [];
+      try { cachedOcrMembers = JSON.parse(localStorage.getItem("oriental_ocr_members") || "[]"); } catch (_) {}
       const members = [...new Set([
+        ...state.gxpMembers,
+        ...cachedOcrMembers,
         ...state.transactions.map((t) => t.Member),
-        ...state.dues.map((d) => d.Member)
-      ].filter((m) => m && m !== "-"))].sort();
+        ...state.dues.map((d) => d.Member),
+        ...state.items.map((i) => i.Donor)
+      ].map((m) => String(m || "").trim()).filter((m) => m && m !== "-" && m !== "คลังกิลด์"))].sort((a, b) => a.localeCompare(b, "th"));
       memberDl.innerHTML = members.map((m) => `<option value="${escapeHtml(m)}"></option>`).join("");
     }
 
@@ -1155,7 +1165,7 @@
       if (catFilter && item.Category !== catFilter) return false;
       if (statusFilter && item.Status !== statusFilter) return false;
       if (q) {
-        const hay = `${item.ItemID} ${item.ItemName} ${item.Category} ${item.Holder} ${item.Status} ${item.Note}`.toLowerCase();
+        const hay = `${item.ItemID} ${item.ItemName} ${item.Category} ${item.Holder} ${item.Donor} ${item.Status} ${item.Note}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -1163,7 +1173,7 @@
 
     const tbody = $("vaultTableBody");
     if (!filtered.length) {
-      tbody.innerHTML = `<tr><td colspan="12" class="empty-cell">ไม่พบรายการไอเทม</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="13" class="empty-cell">ไม่พบรายการไอเทม</td></tr>`;
       return;
     }
 
@@ -1175,6 +1185,7 @@
         <td class="text-right num"><strong>${item.Quantity.toLocaleString("th-TH")}</strong></td>
         <td class="text-right num">${item.BuyPrice > 0 ? formatMoney(item.BuyPrice) : "-"}</td>
         <td class="text-right num" style="color: var(--gold-bright);">${item.SellPrice > 0 ? formatMoney(item.SellPrice) : "-"}</td>
+        <td>${item.Donor ? `<strong>${escapeHtml(item.Donor)}</strong>` : `<span style="color:var(--text-muted);">-</span>`}</td>
         <td>${escapeHtml(item.Holder)}</td>
         <td class="text-center"><span class="badge ${getStatusBadgeClass(item.Status)}">${escapeHtml(item.Status)}</span></td>
         <td class="num">${escapeHtml(item.UpdatedDate)}</td>
@@ -1186,6 +1197,7 @@
             data-item-name="${escapeHtml(item.ItemName)}"
             data-buy-price="${item.BuyPrice || ""}"
             data-sell-price="${item.SellPrice || ""}"
+            data-donor="${escapeHtml(item.Donor || "")}"
             data-proof-url="${escapeHtml(item.ProofURL || "")}">แก้ราคา / รูป</button>
         </td>
       </tr>
@@ -1194,20 +1206,54 @@
 
   function computeLeaderboard() {
     const map = new Map();
+    const ensureMember = (name) => {
+      if (!map.has(name)) {
+        map.set(name, { member: name, donate: 0, dues: 0, itemValue: 0, itemQty: 0, total: 0, count: 0, lastDate: "" });
+      }
+      return map.get(name);
+    };
+
+    // 1. ยอดบริจาคเงิน + ค่าบำรุง จาก Transactions
     state.transactions.forEach((tx) => {
       if (tx.Type !== "บริจาค" && tx.Type !== "ค่าบำรุง") return;
       const member = tx.Member || "ไม่ระบุชื่อ";
-      if (!map.has(member)) {
-        map.set(member, { member, donate: 0, dues: 0, total: 0, count: 0, lastDate: "" });
-      }
-      const m = map.get(member);
+      const m = ensureMember(member);
       if (tx.Type === "บริจาค") m.donate += tx.Amount;
       if (tx.Type === "ค่าบำรุง") m.dues += tx.Amount;
       m.total += tx.Amount;
       m.count += 1;
       if (tx.Date > m.lastDate) m.lastDate = tx.Date;
     });
-    return [...map.values()].sort((a, b) => b.total - a.total);
+
+    // 2. มูลค่าไอเท็มบริจาค (ประเมินแปรผันตามราคารับซื้อล่าสุดของแต่ละไอเทมในตลาด)
+    const stackedItems = computeStackedShopItems();
+    const latestBuyPriceByName = new Map();
+    stackedItems.forEach((si) => {
+      latestBuyPriceByName.set(si.ItemName.toLowerCase().replace(/\s+/g, " "), si.BuyPrice || 0);
+    });
+
+    state.items.forEach((it) => {
+      const donor = String(it.Donor || "").trim();
+      if (!donor || donor === "-") return;
+      const st = String(it.Status || "พร้อมใช้").trim();
+      // นับเฉพาะรายการรับเข้า (พร้อมใช้ / รับเข้า) ไม่นับรายการขายออก/ยืม/จอง
+      if (st === "ขายแล้ว" || st === "ขายออก" || st === "ยืมอยู่" || st === "จองแล้ว") return;
+
+      const key = String(it.ItemName || "").trim().toLowerCase().replace(/\s+/g, " ");
+      const unitBuyPrice = latestBuyPriceByName.get(key) || it.BuyPrice || 0;
+      const qty = Math.abs(it.Quantity || 0);
+      const val = qty * unitBuyPrice;
+
+      const m = ensureMember(donor);
+      m.itemValue += val;
+      m.itemQty += qty;
+      m.total += val;
+      m.count += 1;
+      const d = it.UpdatedDate && it.UpdatedDate !== "-" ? it.UpdatedDate : "";
+      if (d > m.lastDate) m.lastDate = d;
+    });
+
+    return [...map.values()].sort((a, b) => b.total - a.total || b.itemQty - a.itemQty);
   }
 
   function renderLeaderboard() {
@@ -1223,7 +1269,9 @@
           <div class="podium-medal"><span class="rank-circle rank-${idx + 1}" style="width:36px;height:36px;font-size:0.95rem;">#${idx + 1}</span></div>
           <div class="podium-name">${escapeHtml(m.member)}</div>
           <div class="podium-total">${formatMoney(m.total)}</div>
-          <div class="podium-meta">บริจาค ${formatMoney(m.donate)} • ค่าบำรุง ${formatMoney(m.dues)} (${m.count} ครั้ง)</div>
+          <div class="podium-meta">
+            เงิน ${formatMoney(m.donate)} • ไอเท็ม ${formatMoney(m.itemValue)}${m.itemQty > 0 ? ` (${m.itemQty} ชิ้น)` : ""} • ค่าบำรุง ${formatMoney(m.dues)}
+          </div>
         </article>
       `).join("");
     }
@@ -1231,7 +1279,7 @@
     const filtered = q ? all.filter((m) => m.member.toLowerCase().includes(q)) : all;
     const tbody = $("leaderboardTableBody");
     if (!filtered.length) {
-      tbody.innerHTML = `<tr><td colspan="7" class="empty-cell">ยังไม่มีข้อมูล</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="8" class="empty-cell">ยังไม่มีข้อมูล</td></tr>`;
       return;
     }
 
@@ -1243,6 +1291,10 @@
           <td><strong>${escapeHtml(m.member)}</strong></td>
           <td class="text-right num">${formatMoney(m.donate)}</td>
           <td class="text-right num">${formatMoney(m.dues)}</td>
+          <td class="text-right num" style="color: #7dd3fc;">
+            ${formatMoney(m.itemValue)}
+            ${m.itemQty > 0 ? `<span class="sub-note">${m.itemQty.toLocaleString("th-TH")} ชิ้น</span>` : ""}
+          </td>
           <td class="text-right num" style="color: var(--gold-bright); font-weight: 600;">${formatMoney(m.total)}</td>
           <td class="text-center num">${m.count}</td>
           <td class="num">${escapeHtml(m.lastDate || "-")}</td>
@@ -1523,6 +1575,7 @@
       itemName,
       quantity,
       category: ($("itemCategoryInput").value || "อื่นๆ").trim(),
+      donor: ($("itemDonorInput") ? $("itemDonorInput").value : "").trim(),
       holder: ($("itemHolderInput").value || CFG.treasurerName || "เหรัญญิกกิลด์").trim(),
       buyPrice: parseNumber($("itemBuyPriceInput").value),
       sellPrice: parseNumber($("itemSellPriceInput").value),
@@ -2048,13 +2101,14 @@
     }
   }
 
-  function openEditPriceModal(itemId, itemName, buyPrice, sellPrice, proofUrl) {
+  function openEditPriceModal(itemId, itemName, buyPrice, sellPrice, proofUrl, donor) {
     const modal = $("editPriceModal");
     if (!modal) return;
     $("editPriceItemId").value = itemId;
     $("editPriceMeta").textContent = `${itemId} • ${itemName}`;
     $("editBuyPriceInput").value = buyPrice || "";
     $("editSellPriceInput").value = sellPrice || "";
+    if ($("editItemDonorInput")) $("editItemDonorInput").value = donor || "";
     $("editItemImageUrl").value = proofUrl || "";
     clearEditItemImg();
     if (proofUrl) {
@@ -2091,6 +2145,7 @@
     const itemId = $("editPriceItemId").value;
     const buyPrice = parseNumber($("editBuyPriceInput").value);
     const sellPrice = parseNumber($("editSellPriceInput").value);
+    const donor = ($("editItemDonorInput") ? $("editItemDonorInput").value : "").trim();
     const proofUrl = ($("editItemImageUrl").value || "").trim();
 
     const orig = btn.textContent;
@@ -2108,6 +2163,7 @@
           itemId,
           buyPrice,
           sellPrice,
+          donor,
           proofUrl,
           proofBase64: editItemImgBase64
         }),
@@ -2207,7 +2263,7 @@
       }
       const priceBtn = e.target.closest(".btn-edit-price");
       if (priceBtn) {
-        openEditPriceModal(priceBtn.dataset.itemId, priceBtn.dataset.itemName, priceBtn.dataset.buyPrice, priceBtn.dataset.sellPrice, priceBtn.dataset.proofUrl);
+        openEditPriceModal(priceBtn.dataset.itemId, priceBtn.dataset.itemName, priceBtn.dataset.buyPrice, priceBtn.dataset.sellPrice, priceBtn.dataset.proofUrl, priceBtn.dataset.donor);
       }
     });
 
@@ -2465,6 +2521,8 @@
       }
     });
   }
+
+  window.refreshMemberDropdown = populateDynamicFilters;
 
   spawnHeroParticles();
   renderHeaderAndAudit();

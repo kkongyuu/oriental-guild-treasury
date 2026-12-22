@@ -34,7 +34,8 @@ window.GUILD_CONFIG = {
   sheets: {
     transactions: "Transactions",
     items: "Items",
-    dues: "Dues"
+    dues: "Dues",
+    gxpRewards: "GXP_Rewards"
   },
 
   auditRules: [

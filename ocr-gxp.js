@@ -327,6 +327,14 @@
       await worker.terminate();
 
       rows = [...mergedMap.values()];
+      // เก็บรายชื่อสมาชิกที่สแกนล่าสุดไว้ให้ Dropdown ชื่อคนทุกหน้าใช้งานได้ทันที
+      try {
+        const scannedNames = [...new Set(rows.map((r) => String(r.name || "").trim()).filter(Boolean))];
+        if (scannedNames.length) {
+          localStorage.setItem("oriental_ocr_members", JSON.stringify(scannedNames));
+          if (typeof window.refreshMemberDropdown === "function") window.refreshMemberDropdown();
+        }
+      } catch (_) {}
       progText.textContent = `อ่านข้อมูลเสร็จสิ้น พบสมาชิก ${rows.length} คน (สามารถแก้ไขตัวเลขในตารางได้ทันที)`;
       progPct.textContent = "100%";
       progFill.style.width = "100%";
