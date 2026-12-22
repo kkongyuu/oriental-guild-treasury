@@ -56,6 +56,7 @@
   let itemExistingProofUrl = "";
   let editItemImgBase64 = "";
   let itemBatchQueue = [];
+  let priceDraftMap = new Map(); // key = ItemID -> { itemId, itemName, buyPrice, sellPrice, origBuy, origSell }
   let publicLogFilter = "all";
   let publicLogShowAll = false;
 
@@ -377,6 +378,7 @@
     renderDashboard();
     renderLedger();
     renderVault();
+    renderPriceManager();
     renderLeaderboard();
     renderDues();
   }
@@ -406,6 +408,13 @@
       const prevShopCat = shopCatSel.value;
       shopCatSel.innerHTML = `<option value="">หมวดหมู่: ทั้งหมด</option>` + itemCats.map((c) => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join("");
       shopCatSel.value = prevShopCat;
+    }
+
+    const priceCatSel = $("priceCategoryFilter");
+    if (priceCatSel) {
+      const prevPriceCat = priceCatSel.value;
+      priceCatSel.innerHTML = `<option value="">หมวดหมู่: ทั้งหมด</option>` + itemCats.map((c) => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join("");
+      priceCatSel.value = prevPriceCat;
     }
 
     // เติมรายชื่อสมาชิกเข้า datalist สำหรับฟอร์มบันทึกรายการด่วน
@@ -747,6 +756,38 @@
     modal.setAttribute("aria-hidden", "true");
   }
 
+  function playVaultUnlockAnimation(onReadyBehindDoors) {
+    const overlay = $("vaultDoorOverlay");
+    const lockText = $("vaultLockText");
+    if (!overlay) {
+      if (onReadyBehindDoors) onReadyBehindDoors();
+      return;
+    }
+
+    overlay.classList.remove("turning", "opening");
+    overlay.classList.add("active");
+    overlay.setAttribute("aria-hidden", "false");
+    if (lockText) lockText.textContent = "กำลังไขรหัสคลังกิลด์ Oriental...";
+
+    // 1. หมุนวงล้อประตูเซฟ
+    setTimeout(() => {
+      overlay.classList.add("turning");
+      if (lockText) lockText.textContent = "ปลดล็อกคลังสำเร็จ";
+    }, 80);
+
+    // 2. สลับหน้าเว็บด้านหลังประตูก่อนประตูจะเลื่อนเปิด
+    setTimeout(() => {
+      if (onReadyBehindDoors) onReadyBehindDoors();
+      overlay.classList.add("opening");
+    }, 900);
+
+    // 3. ซ่อน Overlay หลังประตูเปิดสุด
+    setTimeout(() => {
+      overlay.classList.remove("active", "turning", "opening");
+      overlay.setAttribute("aria-hidden", "true");
+    }, 1820);
+  }
+
   function handleAdminLoginSubmit(e) {
     e.preventDefault();
     const entered = ($("adminPasscodeInput").value || "").trim();
@@ -754,8 +795,10 @@
     if (entered === expected) {
       sessionStorage.setItem("oriental_admin_unlocked", "1");
       closeAdminLoginModal();
-      applyAdminState();
-      switchTab("dashboard");
+      playVaultUnlockAnimation(() => {
+        applyAdminState();
+        switchTab("dashboard");
+      });
     } else {
       $("adminLoginError").textContent = "รหัสผ่านไม่ถูกต้อง";
       $("adminPasscodeInput").select();
@@ -974,6 +1017,128 @@
         <td>${escapeHtml(tx.Recorder)}</td>
       </tr>
     `).join("");
+  }
+
+  // ---------- Easy Price Manager Tab (1 Row per Unique Stacked Item) ----------
+  function formatMarginHtml(buy, sell) {
+    if (!buy || !sell) return `<span style="color: var(--text-muted);">-</span>`;
+    const diff = sell - buy;
+    const pct = buy > 0 ? Math.round((diff / buy) * 100) : 0;
+    const cls = diff >= 0 ? "amt-plus" : "amt-minus";
+    return `<span class="${cls}">${formatMoney(diff, true)}</span><span class="sub-note">${diff >= 0 ? "+" : ""}${pct}%</span>`;
+  }
+
+  function updatePriceManagerBatchButton() {
+    const btn = $("btnSaveAllPrices");
+    if (!btn) return;
+    let dirtyCount = 0;
+    priceDraftMap.forEach((d) => {
+      if (d.buyPrice !== d.origBuy || d.sellPrice !== d.origSell) dirtyCount++;
+    });
+    btn.disabled = dirtyCount === 0;
+    btn.textContent = `บันทึกทั้งหมดที่แก้ไข (${dirtyCount})`;
+  }
+
+  function renderPriceManager() {
+    const tbody = $("priceManagerBody");
+    if (!tbody) return;
+
+    const stacked = computeStackedShopItems();
+    const q = (($("priceSearch") && $("priceSearch").value) || "").trim().toLowerCase();
+    const cat = ($("priceCategoryFilter") && $("priceCategoryFilter").value) || "";
+    const onlyUnset = Boolean($("priceOnlyUnset") && $("priceOnlyUnset").checked);
+
+    const filtered = stacked.filter((item) => {
+      if (cat && item.Category !== cat) return false;
+      if (onlyUnset && item.BuyPrice > 0 && item.SellPrice > 0) return false;
+      if (q) {
+        const hay = `${item.ItemName} ${item.Category} ${item.ItemID}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+
+    if (!filtered.length) {
+      tbody.innerHTML = `<tr><td colspan="6" class="empty-cell">ไม่พบรายการสินค้า</td></tr>`;
+      updatePriceManagerBatchButton();
+      return;
+    }
+
+    tbody.innerHTML = filtered.map((item) => {
+      const existingDraft = priceDraftMap.get(item.ItemID);
+      const buyVal = existingDraft ? existingDraft.buyPrice : (item.BuyPrice || 0);
+      const sellVal = existingDraft ? existingDraft.sellPrice : (item.SellPrice || 0);
+      const isDirty = existingDraft && (buyVal !== existingDraft.origBuy || sellVal !== existingDraft.origSell);
+      const iconUrl = item.ProofURL ? toDisplayImageUrl(item.ProofURL) : (findCatalogIcon(item.ItemName) || "assets/vault-reliquary.jpg");
+
+      return `
+        <tr class="${isDirty ? "pm-row-dirty" : ""}" data-pm-id="${escapeHtml(item.ItemID)}" data-pm-name="${escapeHtml(item.ItemName)}" data-orig-buy="${item.BuyPrice || 0}" data-orig-sell="${item.SellPrice || 0}">
+          <td>
+            <div class="pm-item-cell">
+              <img src="${escapeHtml(iconUrl)}" alt="" class="pm-item-icon" loading="lazy" onerror="this.src='assets/vault-reliquary.jpg'" />
+              <div>
+                <strong>${escapeHtml(item.ItemName)}</strong>
+                <span class="sub-note">${escapeHtml(item.Category)} • ${escapeHtml(item.ItemID)}</span>
+              </div>
+            </div>
+          </td>
+          <td class="text-center num"><strong>${item.remainingQty.toLocaleString("th-TH")}</strong></td>
+          <td>
+            <input type="number" class="pm-price-input buy-input ${isDirty && buyVal !== (item.BuyPrice || 0) ? "dirty" : ""}" data-pm-field="buy" value="${buyVal || ""}" placeholder="ยังไม่ได้ตั้งราคา" min="0" step="any" />
+          </td>
+          <td>
+            <input type="number" class="pm-price-input sell-input ${isDirty && sellVal !== (item.SellPrice || 0) ? "dirty" : ""}" data-pm-field="sell" value="${sellVal || ""}" placeholder="ยังไม่ได้ตั้งราคา" min="0" step="any" />
+          </td>
+          <td class="text-right num" data-pm-margin>${formatMarginHtml(buyVal, sellVal)}</td>
+          <td class="text-center">
+            <button type="button" class="btn btn-sm btn-secondary btn-pm-save-one" data-pm-save="${escapeHtml(item.ItemID)}">บันทึก</button>
+          </td>
+        </tr>
+      `;
+    }).join("");
+
+    updatePriceManagerBatchButton();
+  }
+
+  async function savePriceUpdates(updatesList, statusEl, triggerBtn) {
+    const scriptUrl = String(CFG.appsScriptUrl || "").trim();
+    if (!scriptUrl || !scriptUrl.startsWith("https://script.google.com/")) {
+      if (statusEl) { statusEl.className = "gxp-discord-status err"; statusEl.textContent = "ยังไม่ได้ตั้งค่า appsScriptUrl"; }
+      return;
+    }
+    if (!updatesList.length) return;
+
+    const origBtnText = triggerBtn ? triggerBtn.textContent : "";
+    if (triggerBtn) { triggerBtn.disabled = true; triggerBtn.textContent = "กำลังบันทึก..."; }
+    if (statusEl) { statusEl.className = "gxp-discord-status"; statusEl.textContent = `กำลังอัปเดตราคา ${updatesList.length} รายการ...`; }
+
+    try {
+      const res = await fetch(scriptUrl, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify({ action: "update_item_prices_batch", updates: updatesList }),
+        redirect: "follow"
+      });
+      const text = await res.text();
+      let json;
+      try { json = JSON.parse(text); } catch (_) { json = { ok: res.ok }; }
+      if (!json.ok) throw new Error(json.error || `HTTP ${res.status}`);
+
+      updatesList.forEach((u) => priceDraftMap.delete(u.itemId));
+      if (statusEl) {
+        statusEl.className = "gxp-discord-status ok";
+        statusEl.textContent = `บันทึกราคาเรียบร้อยแล้ว (${json.updatedCount || updatesList.length} รายการ)`;
+      }
+      loadAllData();
+    } catch (err) {
+      if (statusEl) {
+        statusEl.className = "gxp-discord-status err";
+        statusEl.textContent = `บันทึกไม่สำเร็จ: ${err.message || err}`;
+      }
+    } finally {
+      if (triggerBtn) { triggerBtn.disabled = false; triggerBtn.textContent = origBtnText; }
+      updatePriceManagerBatchButton();
+    }
   }
 
   function renderVault() {
@@ -2054,6 +2219,64 @@
       });
     }
     if ($("editPriceForm")) $("editPriceForm").addEventListener("submit", submitEditPrice);
+
+    // Price Manager events
+    ["priceSearch", "priceCategoryFilter", "priceOnlyUnset"].forEach((id) => {
+      if ($(id)) {
+        $(id).addEventListener("input", renderPriceManager);
+        $(id).addEventListener("change", renderPriceManager);
+      }
+    });
+
+    if ($("priceManagerBody")) {
+      $("priceManagerBody").addEventListener("input", (e) => {
+        const input = e.target.closest(".pm-price-input");
+        if (!input) return;
+        const tr = input.closest("tr[data-pm-id]");
+        if (!tr) return;
+        const itemId = tr.dataset.pmId;
+        const itemName = tr.dataset.pmName;
+        const origBuy = parseNumber(tr.dataset.origBuy);
+        const origSell = parseNumber(tr.dataset.origSell);
+        const buyInput = tr.querySelector('[data-pm-field="buy"]');
+        const sellInput = tr.querySelector('[data-pm-field="sell"]');
+        const buyPrice = parseNumber(buyInput.value);
+        const sellPrice = parseNumber(sellInput.value);
+
+        priceDraftMap.set(itemId, { itemId, itemName, buyPrice, sellPrice, origBuy, origSell });
+        buyInput.classList.toggle("dirty", buyPrice !== origBuy);
+        sellInput.classList.toggle("dirty", sellPrice !== origSell);
+        tr.classList.toggle("pm-row-dirty", buyPrice !== origBuy || sellPrice !== origSell);
+
+        const marginCell = tr.querySelector("[data-pm-margin]");
+        if (marginCell) marginCell.innerHTML = formatMarginHtml(buyPrice, sellPrice);
+        updatePriceManagerBatchButton();
+      });
+
+      $("priceManagerBody").addEventListener("click", (e) => {
+        const btn = e.target.closest(".btn-pm-save-one");
+        if (!btn) return;
+        const tr = btn.closest("tr[data-pm-id]");
+        if (!tr) return;
+        const itemId = tr.dataset.pmId;
+        const itemName = tr.dataset.pmName;
+        const buyPrice = parseNumber(tr.querySelector('[data-pm-field="buy"]').value);
+        const sellPrice = parseNumber(tr.querySelector('[data-pm-field="sell"]').value);
+        savePriceUpdates([{ itemId, itemName, buyPrice, sellPrice }], $("priceManagerStatus"), btn);
+      });
+    }
+
+    if ($("btnSaveAllPrices")) {
+      $("btnSaveAllPrices").addEventListener("click", () => {
+        const dirtyList = [];
+        priceDraftMap.forEach((d) => {
+          if (d.buyPrice !== d.origBuy || d.sellPrice !== d.origSell) {
+            dirtyList.push({ itemId: d.itemId, itemName: d.itemName, buyPrice: d.buyPrice, sellPrice: d.sellPrice });
+          }
+        });
+        savePriceUpdates(dirtyList, $("priceManagerStatus"), $("btnSaveAllPrices"));
+      });
+    }
     if ($("editItemImageFile")) {
       $("editItemImageFile").addEventListener("change", (e) => {
         if (e.target.files && e.target.files[0]) handleEditItemImgFile(e.target.files[0]);

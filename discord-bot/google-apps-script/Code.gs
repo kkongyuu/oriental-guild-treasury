@@ -614,6 +614,13 @@ function doPost(e) {
         .setMimeType(ContentService.MimeType.JSON);
     }
 
+    if (data.action === "update_item_prices_batch") {
+      const result = handleUpdateItemPricesBatch(data);
+      return ContentService
+        .createTextOutput(JSON.stringify(result))
+        .setMimeType(ContentService.MimeType.JSON);
+    }
+
     return ContentService
       .createTextOutput(JSON.stringify({ ok: false, error: "Unknown action" }))
       .setMimeType(ContentService.MimeType.JSON);
@@ -857,6 +864,49 @@ function handleUpdateItemPrice(data) {
   }
 
   return { ok: true, itemId, buyPrice, sellPrice, proofUrl: finalProofUrl };
+}
+
+function handleUpdateItemPricesBatch(data) {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const sheet = ss.getSheetByName(CONFIG.SHEETS.ITEMS);
+  if (!sheet) throw new Error(`ไม่พบแท็บ ${CONFIG.SHEETS.ITEMS}`);
+
+  const updates = Array.isArray(data.updates) ? data.updates : [];
+  if (!updates.length) throw new Error("ไม่มีรายการราคาที่จะอัปเดต");
+
+  const lastRow = sheet.getLastRow();
+  if (lastRow < 2) throw new Error("ไม่มีข้อมูลไอเทมในชีต");
+
+  const idAndName = sheet.getRange(2, 1, lastRow - 1, 2).getValues();
+  let updatedCount = 0;
+
+  updates.forEach((u) => {
+    const targetId = String(u.itemId || "").trim();
+    const targetName = String(u.itemName || "").trim().toLowerCase();
+    const buyPrice = Math.abs(parseNum(u.buyPrice));
+    const sellPrice = Math.abs(parseNum(u.sellPrice));
+
+    // หาแถวจาก ItemID ก่อน ถ้าไม่เจอหาแถวล่าสุดที่ชื่อไอเทมตรงกัน
+    let rowIndex = -1;
+    if (targetId) {
+      rowIndex = idAndName.findIndex((r) => String(r[0]).trim() === targetId);
+    }
+    if (rowIndex === -1 && targetName) {
+      for (let i = idAndName.length - 1; i >= 0; i--) {
+        if (String(idAndName[i][1]).trim().toLowerCase() === targetName) {
+          rowIndex = i;
+          break;
+        }
+      }
+    }
+
+    if (rowIndex !== -1) {
+      sheet.getRange(rowIndex + 2, 10, 1, 2).setValues([[buyPrice || "", sellPrice || ""]]);
+      updatedCount++;
+    }
+  });
+
+  return { ok: true, updatedCount };
 }
 
 function saveProofImageSafe(base64DataUrl, baseName) {

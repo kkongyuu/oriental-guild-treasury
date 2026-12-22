@@ -1,0 +1,26 @@
+{
+  "name": "Oriental Guild Treasury (12 Tails)",
+  "short_name": "Oriental Guild",
+  "description": "ระบบคลังกิลด์และตลาดซื้อ-ขายไอเทมกิลด์ Oriental (12 Tails Online - Server Tailsx)",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#070b14",
+  "theme_color": "#0b1120",
+  "lang": "th",
+  "icons": [
+    {
+      "src": "assets/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "assets/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

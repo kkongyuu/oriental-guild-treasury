@@ -4,12 +4,18 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="referrer" content="no-referrer" />
+  <meta name="theme-color" content="#0b1120" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="Oriental Guild" />
   <title>Oriental Guild Treasury | 12 Tails - Server Tailsx</title>
-  <link rel="icon" type="image/jpeg" href="assets/oriental-crest.jpg" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/png" href="assets/icon-192.png" />
+  <link rel="apple-touch-icon" href="assets/icon-192.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=20261221-22" />
+  <link rel="stylesheet" href="styles.css?v=20261222-1" />
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 </head>
@@ -86,6 +92,7 @@
           <button class="nav-tab admin-only" data-tab="dashboard" role="tab" aria-selected="false">ภาพรวม</button>
           <button class="nav-tab admin-only" data-tab="ledger" role="tab" aria-selected="false">รายรับ-รายจ่าย</button>
           <button class="nav-tab admin-only" data-tab="vault" role="tab" aria-selected="false">คลังไอเทม</button>
+          <button class="nav-tab admin-only" data-tab="prices" role="tab" aria-selected="false">ตั้งราคาสินค้า</button>
           <button class="nav-tab admin-only" data-tab="members" role="tab" aria-selected="false">บริจาค & ค่าบำรุง</button>
           <button class="nav-tab admin-only" data-tab="gxp" role="tab" aria-selected="false">คำนวณรางวัล GXP (OCR)</button>
         </div>
@@ -387,6 +394,48 @@
         </article>
       </section>
 
+      <!-- TAB 3.5: EASY PRICE MANAGER (ADMIN) -->
+      <section id="tab-prices" class="tab-panel admin-only">
+        <article class="card ornate-card">
+          <div class="card-header card-header-wrap">
+            <div>
+              <h2>ตั้งราคารับซื้อ / ราคาขายสินค้า</h2>
+              <span class="card-hint">รวมไอเทมซ้ำเป็น 1 แถวต่อสินค้า กรอกราคาแล้วกดบันทึกทั้งหมดได้ในครั้งเดียว</span>
+            </div>
+            <div class="gxp-export-actions">
+              <span id="priceManagerStatus" class="gxp-discord-status"></span>
+              <button id="btnSaveAllPrices" class="btn btn-gold" disabled>บันทึกทั้งหมดที่แก้ไข (0)</button>
+            </div>
+          </div>
+
+          <div class="filters-bar">
+            <input type="search" id="priceSearch" class="input" placeholder="ค้นหาชื่อไอเทม, หมวดหมู่..." />
+            <select id="priceCategoryFilter" class="select">
+              <option value="">หมวดหมู่: ทั้งหมด</option>
+            </select>
+            <label class="gxp-check" style="padding: 0 8px;">
+              <input type="checkbox" id="priceOnlyUnset" /> แสดงเฉพาะที่ยังไม่ตั้งราคา
+            </label>
+          </div>
+
+          <div class="table-responsive">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th style="min-width: 230px;">สินค้า</th>
+                  <th class="text-center" style="width: 100px;">คงเหลือ</th>
+                  <th class="text-right" style="width: 190px;">ราคารับซื้อ (GILL)</th>
+                  <th class="text-right" style="width: 190px;">ราคาขาย (GILL)</th>
+                  <th class="text-right" style="width: 160px;">กำไรส่วนต่าง / ชิ้น</th>
+                  <th class="text-center" style="width: 110px;">บันทึกแถวนี้</th>
+                </tr>
+              </thead>
+              <tbody id="priceManagerBody"></tbody>
+            </table>
+          </div>
+        </article>
+      </section>
+
       <!-- TAB 4: MEMBERS & LEADERBOARD -->
       <section id="tab-members" class="tab-panel admin-only">
         <div class="podium-grid" id="podiumGrid"></div>
@@ -578,6 +627,28 @@
       </div>
       <p>Oriental Guild Treasury • 12 Tails Online (Server Tailsx)</p>
     </footer>
+  </div>
+
+  <!-- Vault Safe Door Unlock Overlay Animation -->
+  <div id="vaultDoorOverlay" class="vault-door-overlay" aria-hidden="true">
+    <div class="vault-door vault-door-left">
+      <div class="vault-door-seam"></div>
+    </div>
+    <div class="vault-door vault-door-right">
+      <div class="vault-door-seam"></div>
+    </div>
+    <div class="vault-lock-core">
+      <div class="vault-wheel">
+        <div class="vault-spoke s1"></div>
+        <div class="vault-spoke s2"></div>
+        <div class="vault-spoke s3"></div>
+        <div class="vault-spoke s4"></div>
+        <div class="vault-hub">
+          <img src="assets/oriental-crest.jpg" alt="Oriental Crest" />
+        </div>
+      </div>
+      <div id="vaultLockText" class="vault-lock-text">กำลังไขรหัสคลังกิลด์ Oriental...</div>
+    </div>
   </div>
 
   <!-- Welcome Guild Rules Popup (Auto-opens on page load) -->
@@ -950,9 +1021,16 @@
     </button>
   </aside>
 
-  <script src="config.js?v=20261221-22"></script>
-  <script src="items-catalog.js?v=20261221-22"></script>
-  <script src="app.js?v=20261221-22"></script>
-  <script src="ocr-gxp.js?v=20261221-22"></script>
+  <script src="config.js?v=20261222-1"></script>
+  <script src="items-catalog.js?v=20261222-1"></script>
+  <script src="app.js?v=20261222-1"></script>
+  <script src="ocr-gxp.js?v=20261222-1"></script>
+  <script>
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("./sw.js").catch(() => {});
+      });
+    }
+  </script>
 </body>
 </html>
