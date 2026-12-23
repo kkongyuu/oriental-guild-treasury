@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=20261223-1" />
+  <link rel="stylesheet" href="styles.css?v=20261223-2" />
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 </head>
@@ -879,6 +879,7 @@
             <label class="field-group">
               <span>ผู้บริจาค / สมาชิก (ID)</span>
               <input type="text" id="itemDonorInput" class="input" list="memberDatalist" placeholder="ใส่ชื่อ ID ผู้บริจาค (ถ้ามี)" />
+              <div id="itemDonorSuggestions" class="donor-suggest-chips" style="display: none;"></div>
             </label>
 
             <label class="field-group">
@@ -914,11 +915,20 @@
             <button type="button" id="btnRemoveItemProof" class="btn btn-sm btn-secondary">ลบรูปที่แนบ</button>
           </div>
 
-          <div id="itemSaleConvertBar" class="filter-summary" style="display: none; margin-top: 12px; margin-bottom: 0;">
-            <label class="gxp-check">
-              <input type="checkbox" id="itemAutoConvertMoney" checked />
-              <span id="itemSaleConvertText">แปลงยอดขายเป็นเงินเข้ากองกลางอัตโนมัติ</span>
-            </label>
+          <div id="itemSaleConvertBar" class="sale-convert-box" style="display: none;">
+            <div class="tx-form-grid">
+              <label class="field-group">
+                <span>ยอดเงินรวมที่ขายได้ทั้งหมด (GILL) *</span>
+                <input type="number" id="itemTotalSaleInput" class="input" placeholder="เช่น 240570 (กรอกยอดรวมได้เลย)" min="0" step="any" />
+              </label>
+              <div class="field-group" style="justify-content: flex-end;">
+                <label class="gxp-check" style="margin-bottom: 8px;">
+                  <input type="checkbox" id="itemAutoConvertMoney" checked />
+                  <span>แปลงเข้ากองกลางอัตโนมัติ</span>
+                </label>
+              </div>
+            </div>
+            <div id="itemSaleConvertText" class="sale-convert-summary"></div>
           </div>
 
           <div class="batch-queue-actions">
@@ -1040,10 +1050,10 @@
     </button>
   </aside>
 
-  <script src="config.js?v=20261223-1"></script>
-  <script src="items-catalog.js?v=20261223-1"></script>
-  <script src="app.js?v=20261223-1"></script>
-  <script src="ocr-gxp.js?v=20261223-1"></script>
+  <script src="config.js?v=20261223-2"></script>
+  <script src="items-catalog.js?v=20261223-2"></script>
+  <script src="app.js?v=20261223-2"></script>
+  <script src="ocr-gxp.js?v=20261223-2"></script>
   <script>
     if ("serviceWorker" in navigator) {
       window.addEventListener("load", () => {

@@ -1579,6 +1579,8 @@
     clearItemProof();
     itemBatchQueue = [];
     renderItemBatchQueue();
+    if ($("itemTotalSaleInput")) $("itemTotalSaleInput").value = "";
+    renderItemDonorSuggestions("");
     updateItemSaleConvertPreview();
     const st = $("itemFormStatus");
     if (st) { st.textContent = ""; st.className = "gxp-discord-status"; }
@@ -1587,24 +1589,85 @@
     setTimeout(() => { $("itemNameInput").focus(); }, 60);
   }
 
-  function updateItemSaleConvertPreview() {
+  function getDonorsForItem(itemName) {
+    const target = String(itemName || "").trim().toLowerCase().replace(/\s+/g, " ");
+    if (!target) return [];
+    const map = new Map();
+    state.items.forEach((it) => {
+      const name = String(it.ItemName || "").trim().toLowerCase().replace(/\s+/g, " ");
+      if (name !== target) return;
+      const donor = String(it.Donor || "").trim();
+      if (!donor || donor === "-") return;
+      const st = String(it.Status || "พร้อมใช้").trim();
+      if (st === "ยืมอยู่" || st === "จองแล้ว") return;
+      const qty = Math.abs(it.Quantity || 0);
+      const cur = map.get(donor) || 0;
+      map.set(donor, (st === "ขายแล้ว" || st === "ขายออก") ? cur - qty : cur + qty);
+    });
+    return [...map.entries()]
+      .map(([donor, remaining]) => ({ donor, remaining }))
+      .filter((d) => d.remaining > 0)
+      .sort((a, b) => b.remaining - a.remaining);
+  }
+
+  function renderItemDonorSuggestions(itemName, autoFillSingle) {
+    const box = $("itemDonorSuggestions");
+    if (!box) return;
+    const donors = getDonorsForItem(itemName);
+    if (!donors.length) {
+      box.style.display = "none";
+      box.innerHTML = "";
+      return;
+    }
+    if (autoFillSingle && donors.length === 1 && $("itemDonorInput") && !$("itemDonorInput").value.trim()) {
+      $("itemDonorInput").value = donors[0].donor;
+    }
+    const curVal = ($("itemDonorInput") ? $("itemDonorInput").value : "").trim().toLowerCase();
+    box.innerHTML = donors.map((d) => `
+      <button type="button" class="donor-chip-btn ${d.donor.toLowerCase() === curVal ? "active" : ""}"
+        data-pick-donor="${escapeHtml(d.donor)}" data-pick-donor-qty="${d.remaining}">
+        ${escapeHtml(d.donor)} (${d.remaining.toLocaleString("th-TH")} ชิ้น)
+      </button>
+    `).join("");
+    box.style.display = "flex";
+  }
+
+  function updateItemSaleConvertPreview(changedSource) {
     const bar = $("itemSaleConvertBar");
     const txt = $("itemSaleConvertText");
+    const totalInput = $("itemTotalSaleInput");
+    const unitInput = $("itemSellPriceInput");
     if (!bar || !txt) return;
+
     const status = $("itemStatusInput") ? $("itemStatusInput").value : "";
     if (status !== "ขายแล้ว") {
       bar.style.display = "none";
       return;
     }
+
     const qty = parseNumber($("itemQtyInput") ? $("itemQtyInput").value : 0);
-    const sellPrice = parseNumber($("itemSellPriceInput") ? $("itemSellPriceInput").value : 0);
+    let unitPrice = parseNumber(unitInput ? unitInput.value : 0);
+    let totalSale = parseNumber(totalInput ? totalInput.value : 0);
+
+    // คำนวณเชื่อมกัน 2 ทาง: กรอกยอดรวม -> หารราคา/ชิ้นให้เอง หรือ กรอกราคา/ชิ้น -> คูณยอดรวมให้เอง
+    if (changedSource === "total" && totalSale > 0 && qty > 0 && unitInput) {
+      unitPrice = Math.round((totalSale / qty) * 100) / 100;
+      unitInput.value = unitPrice;
+    } else if ((changedSource === "unit" || changedSource === "qty") && unitPrice > 0 && qty > 0 && totalInput) {
+      totalSale = Math.round(unitPrice * qty * 100) / 100;
+      totalInput.value = totalSale;
+    } else if (!totalSale && unitPrice > 0 && qty > 0) {
+      totalSale = Math.round(unitPrice * qty * 100) / 100;
+      if (totalInput) totalInput.value = totalSale;
+    }
+
     const donor = ($("itemDonorInput") ? $("itemDonorInput").value : "").trim();
-    const totalSale = qty * sellPrice;
     bar.style.display = "flex";
     if (totalSale > 0) {
-      txt.innerHTML = `แปลงยอดขายเป็นเงินเข้ากองกลางอัตโนมัติ: <strong class="amt-plus">+${formatMoney(totalSale)}</strong>${donor ? ` (เครดิตยอดให้ผู้บริจาค: <strong>${escapeHtml(donor)}</strong>)` : ""}`;
+      const perUnitText = qty > 0 ? ` (เฉลี่ย ${formatMoney(totalSale / qty)}/ชิ้น)` : "";
+      txt.innerHTML = `จะบันทึกเข้ากองกลาง: <strong class="amt-plus">+${formatMoney(totalSale)}</strong>${perUnitText}${donor ? ` • เครดิตให้ผู้บริจาค: <strong>${escapeHtml(donor)}</strong>` : ""}`;
     } else {
-      txt.textContent = "กรอกจำนวนและราคาขายเพื่อแปลงเป็นเงินเข้ากองกลางอัตโนมัติ";
+      txt.textContent = "กรอกยอดเงินรวมที่ขายได้ (เช่น 240570) หรือกรอกราคาขาย/ชิ้น เพื่อแปลงเข้ากองกลางอัตโนมัติ";
     }
   }
 
@@ -1613,8 +1676,13 @@
     const quantity = parseNumber($("itemQtyInput").value);
     if (!itemName || !quantity || quantity <= 0) return null;
     const status = $("itemStatusInput").value || "พร้อมใช้";
-    const sellPrice = parseNumber($("itemSellPriceInput").value);
-    const autoConvertMoney = status === "ขายแล้ว" && Boolean($("itemAutoConvertMoney") && $("itemAutoConvertMoney").checked) && sellPrice > 0;
+    const totalSaleAmount = parseNumber($("itemTotalSaleInput") ? $("itemTotalSaleInput").value : 0);
+    let sellPrice = parseNumber($("itemSellPriceInput").value);
+    if (status === "ขายแล้ว" && totalSaleAmount > 0 && !sellPrice && quantity > 0) {
+      sellPrice = Math.round((totalSaleAmount / quantity) * 100) / 100;
+    }
+    const finalTotalSale = status === "ขายแล้ว" ? (totalSaleAmount > 0 ? totalSaleAmount : (sellPrice * quantity)) : 0;
+    const autoConvertMoney = status === "ขายแล้ว" && Boolean($("itemAutoConvertMoney") && $("itemAutoConvertMoney").checked) && finalTotalSale > 0;
     return {
       itemName,
       quantity,
@@ -1623,6 +1691,7 @@
       holder: ($("itemHolderInput").value || CFG.treasurerName || "เหรัญญิกกิลด์").trim(),
       buyPrice: parseNumber($("itemBuyPriceInput").value),
       sellPrice,
+      totalSaleAmount: finalTotalSale,
       status,
       autoConvertMoney,
       note: ($("itemNoteInput").value || "").trim(),
@@ -1858,8 +1927,9 @@
     const totalSold = stacked.reduce((s, i) => s + i.soldQty, 0);
     // ถ้ามีการขายไอเท็มและติ๊กแปลงเป็นเงินเข้ากองกลาง ให้บวกยอดเงินล่วงหน้าลงในรูปตาราง Discord ด้วย
     const extraSaleIncome = (extraList || []).reduce((sum, it) => {
-      if (it && it.autoConvertMoney && it.SellPrice > 0 && it.Quantity > 0) {
-        return sum + (it.SellPrice * it.Quantity);
+      if (it && it.autoConvertMoney) {
+        const amt = it.totalSaleAmount > 0 ? it.totalSaleAmount : (it.SellPrice * it.Quantity);
+        if (amt > 0) return sum + amt;
       }
       return sum;
     }, 0);
@@ -2092,6 +2162,7 @@
         Note: it.note,
         BuyPrice: it.buyPrice,
         SellPrice: it.sellPrice,
+        totalSaleAmount: it.totalSaleAmount,
         autoConvertMoney: it.autoConvertMoney
       }));
 
@@ -2493,15 +2564,32 @@
       pill.addEventListener("click", () => {
         $("itemStatusInput").value = pill.dataset.itemStatus;
         document.querySelectorAll(".item-status-pill").forEach((p) => p.classList.toggle("active", p === pill));
+        renderItemDonorSuggestions($("itemNameInput") ? $("itemNameInput").value : "", pill.dataset.itemStatus === "ขายแล้ว");
         updateItemSaleConvertPreview();
       });
     });
-    ["itemQtyInput", "itemSellPriceInput", "itemDonorInput", "itemAutoConvertMoney"].forEach((id) => {
-      if ($(id)) {
-        $(id).addEventListener("input", updateItemSaleConvertPreview);
-        $(id).addEventListener("change", updateItemSaleConvertPreview);
-      }
-    });
+    if ($("itemTotalSaleInput")) $("itemTotalSaleInput").addEventListener("input", () => updateItemSaleConvertPreview("total"));
+    if ($("itemSellPriceInput")) $("itemSellPriceInput").addEventListener("input", () => updateItemSaleConvertPreview("unit"));
+    if ($("itemQtyInput")) $("itemQtyInput").addEventListener("input", () => updateItemSaleConvertPreview("qty"));
+    if ($("itemDonorInput")) {
+      $("itemDonorInput").addEventListener("input", () => {
+        renderItemDonorSuggestions($("itemNameInput") ? $("itemNameInput").value : "", false);
+        updateItemSaleConvertPreview();
+      });
+    }
+    if ($("itemAutoConvertMoney")) $("itemAutoConvertMoney").addEventListener("change", () => updateItemSaleConvertPreview());
+    if ($("itemDonorSuggestions")) {
+      $("itemDonorSuggestions").addEventListener("click", (e) => {
+        const chip = e.target.closest("[data-pick-donor]");
+        if (!chip) return;
+        $("itemDonorInput").value = chip.dataset.pickDonor || "";
+        if ($("itemStatusInput").value === "ขายแล้ว" && (!$("itemQtyInput").value || Number($("itemQtyInput").value) <= 0)) {
+          $("itemQtyInput").value = chip.dataset.pickDonorQty || "";
+        }
+        renderItemDonorSuggestions($("itemNameInput") ? $("itemNameInput").value : "", false);
+        updateItemSaleConvertPreview("qty");
+      });
+    }
     if ($("itemProofFile")) {
       $("itemProofFile").addEventListener("change", (e) => {
         if (e.target.files && e.target.files[0]) handleItemProofFile(e.target.files[0]);
@@ -2527,7 +2615,10 @@
     const itemPickerDd = $("itemPickerDropdown");
     if (itemNameInput && itemPickerDd) {
       itemNameInput.addEventListener("focus", () => renderItemPickerDropdown(itemNameInput.value));
-      itemNameInput.addEventListener("input", () => renderItemPickerDropdown(itemNameInput.value));
+      itemNameInput.addEventListener("input", () => {
+        renderItemPickerDropdown(itemNameInput.value);
+        renderItemDonorSuggestions(itemNameInput.value, false);
+      });
       itemPickerDd.addEventListener("mousedown", (e) => {
         const opt = e.target.closest(".item-picker-option");
         if (!opt) return;
@@ -2542,7 +2633,8 @@
           $("itemProofPreviewWrap").style.display = "flex";
         }
         hideItemPickerDropdown();
-        updateItemSaleConvertPreview();
+        renderItemDonorSuggestions(itemNameInput.value, $("itemStatusInput").value === "ขายแล้ว");
+        updateItemSaleConvertPreview("unit");
         $("itemQtyInput").focus();
       });
       itemNameInput.addEventListener("blur", () => setTimeout(hideItemPickerDropdown, 140));

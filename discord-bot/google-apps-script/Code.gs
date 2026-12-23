@@ -746,15 +746,18 @@ function handleAddItemsBatch(data) {
 
     // ถ้าเป็นการขายออกและเปิดแปลงยอดขายเป็นเงินเข้ากองกลาง -> บันทึกลง Transactions อัตโนมัติพร้อมเครดิตให้ผู้บริจาค
     let convertedMoney = 0;
-    if ((status === "ขายแล้ว" || status === "ขายออก") && it.autoConvertMoney && sellPrice > 0) {
-      convertedMoney = quantity * sellPrice;
+    const explicitTotal = Math.abs(parseNum(it.totalSaleAmount));
+    const computedTotal = explicitTotal > 0 ? explicitTotal : (quantity * sellPrice);
+    if ((status === "ขายแล้ว" || status === "ขายออก") && it.autoConvertMoney && computedTotal > 0) {
+      convertedMoney = computedTotal;
+      const unitAvg = quantity > 0 ? Math.round((convertedMoney / quantity) * 100) / 100 : sellPrice;
       const txSheet = ss.getSheetByName(CONFIG.SHEETS.TRANSACTIONS);
       if (txSheet) {
         const txId = generateNextId(txSheet, "TX");
         const txType = donor ? "บริจาค" : "รายรับ";
         const txMember = donor || "คลังกิลด์";
         const txDesc = `ขายไอเท็ม ${itemName} x${quantity} (แปลงเข้ากองกลาง)`;
-        const txNote = `อ้างอิง ${itemId} • ราคา ${formatNum(sellPrice)} ${CONFIG.CURRENCY}/ชิ้น`;
+        const txNote = `อ้างอิง ${itemId} • เฉลี่ย ${formatNum(unitAvg)} ${CONFIG.CURRENCY}/ชิ้น`;
         txSheet.appendRow([txId, today, txType, "แปลงไอเท็มเป็นเงิน", txMember, txDesc, convertedMoney, proofUrl, holder, txNote]);
       }
     }
