@@ -242,7 +242,9 @@ function buildVaultSummaryEmbed(ss, recentUpdates, hasImageAttachment) {
   if (Array.isArray(recentUpdates) && recentUpdates.length) {
     const updText = recentUpdates.map((u) => {
       const isOut = u.status === "ขายแล้ว" || u.status === "ยืมอยู่" || u.status === "จองแล้ว";
-      return `${isOut ? "▫" : "▪"} **${u.itemName}** (${isOut ? "-" : "+"}${formatNum(u.quantity)} • ${u.status})`;
+      const donorPart = u.donor ? ` — ผู้บริจาค: **${u.donor}**` : "";
+      const salePart = u.convertedMoney > 0 ? ` → แปลงเป็นเงิน **+${formatNum(u.convertedMoney)} ${CONFIG.CURRENCY}**` : "";
+      return `${isOut ? "▫" : "▪"} **${u.itemName}** (${isOut ? "-" : "+"}${formatNum(u.quantity)} • ${u.status})${salePart}${donorPart}`;
     }).join("\n");
     desc += `**อัปเดตล่าสุด:**\n${updText}`;
   } else if (!hasImageAttachment) {
@@ -348,7 +350,9 @@ function buildVaultSummaryEmbed(ss, recentUpdates, hasImageAttachment) {
   if (Array.isArray(recentUpdates) && recentUpdates.length) {
     const updText = recentUpdates.map((u) => {
       const isOut = u.status === "ขายแล้ว" || u.status === "ยืมอยู่" || u.status === "จองแล้ว";
-      return `${isOut ? "▫" : "▪"} **${u.itemName}** (${isOut ? "-" : "+"}${formatNum(u.quantity)} • ${u.status})`;
+      const donorPart = u.donor ? ` — ผู้บริจาค: **${u.donor}**` : "";
+      const salePart = u.convertedMoney > 0 ? ` → แปลงเป็นเงิน **+${formatNum(u.convertedMoney)} ${CONFIG.CURRENCY}**` : "";
+      return `${isOut ? "▫" : "▪"} **${u.itemName}** (${isOut ? "-" : "+"}${formatNum(u.quantity)} • ${u.status})${salePart}${donorPart}`;
     }).join("\n");
     desc += `**อัปเดตล่าสุด:**\n${updText}`;
   } else if (!hasImageAttachment) {
@@ -739,7 +743,23 @@ function handleAddItemsBatch(data) {
 
     sheet.appendRow([itemId, itemName, category, quantity, holder, status, today, proofUrl, note, buyPrice || "", sellPrice || "", donor]);
     savedIds.push(itemId);
-    recentUpdates.push({ itemId, itemName, quantity, status, proofUrl, proofBase64: it.proofBase64 || "" });
+
+    // ถ้าเป็นการขายออกและเปิดแปลงยอดขายเป็นเงินเข้ากองกลาง -> บันทึกลง Transactions อัตโนมัติพร้อมเครดิตให้ผู้บริจาค
+    let convertedMoney = 0;
+    if ((status === "ขายแล้ว" || status === "ขายออก") && it.autoConvertMoney && sellPrice > 0) {
+      convertedMoney = quantity * sellPrice;
+      const txSheet = ss.getSheetByName(CONFIG.SHEETS.TRANSACTIONS);
+      if (txSheet) {
+        const txId = generateNextId(txSheet, "TX");
+        const txType = donor ? "บริจาค" : "รายรับ";
+        const txMember = donor || "คลังกิลด์";
+        const txDesc = `ขายไอเท็ม ${itemName} x${quantity} (แปลงเข้ากองกลาง)`;
+        const txNote = `อ้างอิง ${itemId} • ราคา ${formatNum(sellPrice)} ${CONFIG.CURRENCY}/ชิ้น`;
+        txSheet.appendRow([txId, today, txType, "แปลงไอเท็มเป็นเงิน", txMember, txDesc, convertedMoney, proofUrl, holder, txNote]);
+      }
+    }
+
+    recentUpdates.push({ itemId, itemName, quantity, status, donor, convertedMoney, proofUrl, proofBase64: it.proofBase64 || "" });
   });
 
   if (!savedIds.length) throw new Error("ไม่มีรายการไอเทมที่ถูกต้อง");

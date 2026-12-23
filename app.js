@@ -1225,32 +1225,51 @@
       if (tx.Date > m.lastDate) m.lastDate = tx.Date;
     });
 
-    // 2. มูลค่าไอเท็มบริจาค (ประเมินแปรผันตามราคารับซื้อล่าสุดของแต่ละไอเทมในตลาด)
+    // 2. มูลค่าไอเท็มบริจาคที่ยังไม่ถูกขาย (ประเมินแปรผันตามราคารับซื้อล่าสุดของแต่ละไอเทม — หักชิ้นที่ขายแล้วออกเพื่อไม่ให้นับซ้ำกับเงินที่แปลงเข้า Transactions)
     const stackedItems = computeStackedShopItems();
     const latestBuyPriceByName = new Map();
     stackedItems.forEach((si) => {
       latestBuyPriceByName.set(si.ItemName.toLowerCase().replace(/\s+/g, " "), si.BuyPrice || 0);
     });
 
+    const donorItemNet = new Map(); // key = donor|itemKey -> { donor, itemKey, fallbackBuy, netQty, count, lastDate }
     state.items.forEach((it) => {
       const donor = String(it.Donor || "").trim();
       if (!donor || donor === "-") return;
       const st = String(it.Status || "พร้อมใช้").trim();
-      // นับเฉพาะรายการรับเข้า (พร้อมใช้ / รับเข้า) ไม่นับรายการขายออก/ยืม/จอง
-      if (st === "ขายแล้ว" || st === "ขายออก" || st === "ยืมอยู่" || st === "จองแล้ว") return;
+      if (st === "ยืมอยู่" || st === "จองแล้ว") return;
 
-      const key = String(it.ItemName || "").trim().toLowerCase().replace(/\s+/g, " ");
-      const unitBuyPrice = latestBuyPriceByName.get(key) || it.BuyPrice || 0;
+      const itemKey = String(it.ItemName || "").trim().toLowerCase().replace(/\s+/g, " ");
+      const pairKey = `${donor.toLowerCase()}|${itemKey}`;
+      if (!donorItemNet.has(pairKey)) {
+        donorItemNet.set(pairKey, { donor, itemKey, fallbackBuy: it.BuyPrice || 0, netQty: 0, count: 0, lastDate: "" });
+      }
+      const entry = donorItemNet.get(pairKey);
       const qty = Math.abs(it.Quantity || 0);
-      const val = qty * unitBuyPrice;
 
-      const m = ensureMember(donor);
-      m.itemValue += val;
-      m.itemQty += qty;
-      m.total += val;
-      m.count += 1;
+      if (st === "ขายแล้ว" || st === "ขายออก") {
+        entry.netQty -= qty;
+      } else {
+        entry.netQty += qty;
+        entry.count += 1;
+      }
+      if (it.BuyPrice > 0) entry.fallbackBuy = it.BuyPrice;
       const d = it.UpdatedDate && it.UpdatedDate !== "-" ? it.UpdatedDate : "";
-      if (d > m.lastDate) m.lastDate = d;
+      if (d > entry.lastDate) entry.lastDate = d;
+    });
+
+    donorItemNet.forEach((entry) => {
+      const remainingDonatedQty = Math.max(0, entry.netQty);
+      if (remainingDonatedQty <= 0 && entry.count <= 0) return;
+      const unitBuyPrice = latestBuyPriceByName.get(entry.itemKey) || entry.fallbackBuy || 0;
+      const val = remainingDonatedQty * unitBuyPrice;
+
+      const m = ensureMember(entry.donor);
+      m.itemValue += val;
+      m.itemQty += remainingDonatedQty;
+      m.total += val;
+      m.count += entry.count;
+      if (entry.lastDate > m.lastDate) m.lastDate = entry.lastDate;
     });
 
     return [...map.values()].sort((a, b) => b.total - a.total || b.itemQty - a.itemQty);
@@ -1560,6 +1579,7 @@
     clearItemProof();
     itemBatchQueue = [];
     renderItemBatchQueue();
+    updateItemSaleConvertPreview();
     const st = $("itemFormStatus");
     if (st) { st.textContent = ""; st.className = "gxp-discord-status"; }
     modal.classList.add("open");
@@ -1567,10 +1587,34 @@
     setTimeout(() => { $("itemNameInput").focus(); }, 60);
   }
 
+  function updateItemSaleConvertPreview() {
+    const bar = $("itemSaleConvertBar");
+    const txt = $("itemSaleConvertText");
+    if (!bar || !txt) return;
+    const status = $("itemStatusInput") ? $("itemStatusInput").value : "";
+    if (status !== "ขายแล้ว") {
+      bar.style.display = "none";
+      return;
+    }
+    const qty = parseNumber($("itemQtyInput") ? $("itemQtyInput").value : 0);
+    const sellPrice = parseNumber($("itemSellPriceInput") ? $("itemSellPriceInput").value : 0);
+    const donor = ($("itemDonorInput") ? $("itemDonorInput").value : "").trim();
+    const totalSale = qty * sellPrice;
+    bar.style.display = "flex";
+    if (totalSale > 0) {
+      txt.innerHTML = `แปลงยอดขายเป็นเงินเข้ากองกลางอัตโนมัติ: <strong class="amt-plus">+${formatMoney(totalSale)}</strong>${donor ? ` (เครดิตยอดให้ผู้บริจาค: <strong>${escapeHtml(donor)}</strong>)` : ""}`;
+    } else {
+      txt.textContent = "กรอกจำนวนและราคาขายเพื่อแปลงเป็นเงินเข้ากองกลางอัตโนมัติ";
+    }
+  }
+
   function readCurrentItemFormDraft() {
     const itemName = ($("itemNameInput").value || "").trim();
     const quantity = parseNumber($("itemQtyInput").value);
     if (!itemName || !quantity || quantity <= 0) return null;
+    const status = $("itemStatusInput").value || "พร้อมใช้";
+    const sellPrice = parseNumber($("itemSellPriceInput").value);
+    const autoConvertMoney = status === "ขายแล้ว" && Boolean($("itemAutoConvertMoney") && $("itemAutoConvertMoney").checked) && sellPrice > 0;
     return {
       itemName,
       quantity,
@@ -1578,8 +1622,9 @@
       donor: ($("itemDonorInput") ? $("itemDonorInput").value : "").trim(),
       holder: ($("itemHolderInput").value || CFG.treasurerName || "เหรัญญิกกิลด์").trim(),
       buyPrice: parseNumber($("itemBuyPriceInput").value),
-      sellPrice: parseNumber($("itemSellPriceInput").value),
-      status: $("itemStatusInput").value || "พร้อมใช้",
+      sellPrice,
+      status,
+      autoConvertMoney,
       note: ($("itemNoteInput").value || "").trim(),
       proofUrl: itemProofBase64 ? "" : itemExistingProofUrl,
       proofBase64: itemProofBase64
@@ -1811,7 +1856,14 @@
 
     const totalRem = stacked.reduce((s, i) => s + i.remainingQty, 0);
     const totalSold = stacked.reduce((s, i) => s + i.soldQty, 0);
-    const currentBalance = state.transactions.reduce((s, tx) => s + tx.SignedAmount, 0);
+    // ถ้ามีการขายไอเท็มและติ๊กแปลงเป็นเงินเข้ากองกลาง ให้บวกยอดเงินล่วงหน้าลงในรูปตาราง Discord ด้วย
+    const extraSaleIncome = (extraList || []).reduce((sum, it) => {
+      if (it && it.autoConvertMoney && it.SellPrice > 0 && it.Quantity > 0) {
+        return sum + (it.SellPrice * it.Quantity);
+      }
+      return sum;
+    }, 0);
+    const currentBalance = state.transactions.reduce((s, tx) => s + tx.SignedAmount, 0) + extraSaleIncome;
 
     // หัวเรื่อง
     ctx.fillStyle = "#fde68a";
@@ -2033,12 +2085,14 @@
         Category: it.category,
         Quantity: it.quantity,
         Holder: it.holder,
+        Donor: it.donor,
         Status: it.status,
         UpdatedDate: today,
         ProofURL: it.proofUrl,
         Note: it.note,
         BuyPrice: it.buyPrice,
-        SellPrice: it.sellPrice
+        SellPrice: it.sellPrice,
+        autoConvertMoney: it.autoConvertMoney
       }));
 
       const vaultTableBase64 = sendDiscord ? await buildVaultTableBase64(previewRows) : "";
@@ -2439,7 +2493,14 @@
       pill.addEventListener("click", () => {
         $("itemStatusInput").value = pill.dataset.itemStatus;
         document.querySelectorAll(".item-status-pill").forEach((p) => p.classList.toggle("active", p === pill));
+        updateItemSaleConvertPreview();
       });
+    });
+    ["itemQtyInput", "itemSellPriceInput", "itemDonorInput", "itemAutoConvertMoney"].forEach((id) => {
+      if ($(id)) {
+        $(id).addEventListener("input", updateItemSaleConvertPreview);
+        $(id).addEventListener("change", updateItemSaleConvertPreview);
+      }
     });
     if ($("itemProofFile")) {
       $("itemProofFile").addEventListener("change", (e) => {
@@ -2481,6 +2542,7 @@
           $("itemProofPreviewWrap").style.display = "flex";
         }
         hideItemPickerDropdown();
+        updateItemSaleConvertPreview();
         $("itemQtyInput").focus();
       });
       itemNameInput.addEventListener("blur", () => setTimeout(hideItemPickerDropdown, 140));

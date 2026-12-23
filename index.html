@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=20261222-3" />
+  <link rel="stylesheet" href="styles.css?v=20261223-1" />
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 </head>
@@ -914,6 +914,13 @@
             <button type="button" id="btnRemoveItemProof" class="btn btn-sm btn-secondary">ลบรูปที่แนบ</button>
           </div>
 
+          <div id="itemSaleConvertBar" class="filter-summary" style="display: none; margin-top: 12px; margin-bottom: 0;">
+            <label class="gxp-check">
+              <input type="checkbox" id="itemAutoConvertMoney" checked />
+              <span id="itemSaleConvertText">แปลงยอดขายเป็นเงินเข้ากองกลางอัตโนมัติ</span>
+            </label>
+          </div>
+
           <div class="batch-queue-actions">
             <button type="button" id="btnAddItemToQueue" class="btn btn-sm btn-secondary">+ เพิ่มเข้าคิว (เพื่อบันทึกหลายรายการพร้อมกัน)</button>
             <span id="itemQueueCountBadge" class="batch-count-badge" style="display: none;">ในคิว 0 รายการ</span>
@@ -1033,10 +1040,10 @@
     </button>
   </aside>
 
-  <script src="config.js?v=20261222-3"></script>
-  <script src="items-catalog.js?v=20261222-3"></script>
-  <script src="app.js?v=20261222-3"></script>
-  <script src="ocr-gxp.js?v=20261222-3"></script>
+  <script src="config.js?v=20261223-1"></script>
+  <script src="items-catalog.js?v=20261223-1"></script>
+  <script src="app.js?v=20261223-1"></script>
+  <script src="ocr-gxp.js?v=20261223-1"></script>
   <script>
     if ("serviceWorker" in navigator) {
       window.addEventListener("load", () => {
