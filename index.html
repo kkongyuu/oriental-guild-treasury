@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=20261227-2" />
+  <link rel="stylesheet" href="styles.css?v=20261227-3" />
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 </head>
@@ -539,6 +539,7 @@
               <option value="">สถานะ: ทั้งหมด</option>
               <option value="รอจ่าย">ยังไม่ได้รับ (รอจ่าย)</option>
               <option value="จ่ายแล้ว">ได้รับแล้ว (จ่ายแล้ว)</option>
+              <option value="ตัดสิทธิ์ (2 ไอดี)">ตัดสิทธิ์ (2 ไอดี)</option>
             </select>
           </div>
 
@@ -546,7 +547,7 @@
             <table class="data-table">
               <thead>
                 <tr>
-                  <th class="text-center" style="width: 78px;">เช็คแจก</th>
+                  <th class="text-center" style="width: 126px;">เช็คแจก / ตัดสิทธิ์</th>
                   <th class="text-center" style="width: 58px;">ลำดับ</th>
                   <th>รายชื่อสมาชิก (ตัวละคร / ID)</th>
                   <th class="text-right" style="width: 110px;">GXP</th>
@@ -1117,10 +1118,10 @@
     </button>
   </aside>
 
-  <script src="config.js?v=20261227-2"></script>
-  <script src="items-catalog.js?v=20261227-2"></script>
-  <script src="app.js?v=20261227-2"></script>
-  <script src="ocr-gxp.js?v=20261227-2"></script>
+  <script src="config.js?v=20261227-3"></script>
+  <script src="items-catalog.js?v=20261227-3"></script>
+  <script src="app.js?v=20261227-3"></script>
+  <script src="ocr-gxp.js?v=20261227-3"></script>
   <script>
     if ("serviceWorker" in navigator) {
       window.addEventListener("load", () => {

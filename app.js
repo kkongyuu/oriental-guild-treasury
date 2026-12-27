@@ -305,7 +305,9 @@
         const reward = parseNumber(r.Reward ?? r["รางวัล"]);
         const condition = String(r.Condition || r["เงื่อนไข"] || "-").trim();
         const rawStatus = String(r.Status || r["สถานะ"] || "รอจ่าย").trim();
-        const status = rawStatus === "จ่ายแล้ว" ? "จ่ายแล้ว" : "รอจ่าย";
+        let status = "รอจ่าย";
+        if (rawStatus === "จ่ายแล้ว") status = "จ่ายแล้ว";
+        else if (rawStatus.startsWith("ตัดสิทธิ์")) status = "ตัดสิทธิ์ (2 ไอดี)";
         const savedAt = String(r.SavedAt || r["บันทึกเมื่อ"] || "").trim();
         return {
           RoundDate: roundDate,
@@ -2435,25 +2437,30 @@
       .filter((r) => r.roundKey === activeRoundKey)
       .sort((a, b) => a.Rank - b.Rank || a._origIndex - b._origIndex);
 
-    // Summary KPIs for the selected round (live with draft)
+    // Summary KPIs for the selected round (live with draft, excluding ตัดสิทธิ์)
     let paidCount = 0;
+    let dqCount = 0;
     let paidMoney = 0;
-    let totalMoney = 0;
+    let eligibleTotalMoney = 0;
     roundRows.forEach((r) => {
       const eff = getEffectivePayoutStatus(r);
-      totalMoney += r.Reward;
+      if (eff.startsWith("ตัดสิทธิ์")) {
+        dqCount += 1;
+        return;
+      }
+      eligibleTotalMoney += r.Reward;
       if (eff === "จ่ายแล้ว") {
         paidCount += 1;
         paidMoney += r.Reward;
       }
     });
-    const totalCount = roundRows.length;
-    const remainMoney = Math.max(0, totalMoney - paidMoney);
-    const pct = totalCount > 0 ? Math.round((paidCount / totalCount) * 100) : 0;
+    const eligibleCount = Math.max(0, roundRows.length - dqCount);
+    const remainMoney = Math.max(0, eligibleTotalMoney - paidMoney);
+    const pct = eligibleCount > 0 ? Math.round((paidCount / eligibleCount) * 100) : 0;
 
     $("payoutPaidCount").textContent = String(paidCount);
-    $("payoutTotalCount").textContent = String(totalCount);
-    $("payoutPctText").textContent = `${pct}%`;
+    $("payoutTotalCount").textContent = String(eligibleCount);
+    $("payoutPctText").textContent = dqCount > 0 ? `${pct}% • ตัดสิทธิ์ ${dqCount} คน` : `${pct}%`;
     $("payoutPaidMoney").textContent = formatMoney(paidMoney);
     $("payoutRemainMoney").textContent = formatMoney(remainMoney);
     $("payoutProgressFill").style.width = `${pct}%`;
@@ -2481,15 +2488,17 @@
       const key = getPayoutRowKey(r);
       const eff = getEffectivePayoutStatus(r);
       const isPaid = eff === "จ่ายแล้ว";
+      const isDq = eff.startsWith("ตัดสิทธิ์");
       const isDirty = payoutDraftMap.has(key);
       const rowClasses = [
         isPaid ? "payout-row-paid" : "",
+        isDq ? "payout-row-dq" : "",
         isDirty ? "payout-row-dirty" : ""
       ].filter(Boolean).join(" ");
 
-      const statusBadge = isPaid
-        ? `<span class="badge badge-ready">จ่ายแล้ว${isDirty ? " *" : ""}</span>`
-        : `<span class="badge badge-unpaid">รอจ่าย${isDirty ? " *" : ""}</span>`;
+      let statusBadge = `<span class="badge badge-unpaid">รอจ่าย${isDirty ? " *" : ""}</span>`;
+      if (isPaid) statusBadge = `<span class="badge badge-ready">จ่ายแล้ว${isDirty ? " *" : ""}</span>`;
+      else if (isDq) statusBadge = `<span class="badge badge-expense">ตัดสิทธิ์ (2 ไอดี)${isDirty ? " *" : ""}</span>`;
 
       const rewardM = r.Reward >= 1000000
         ? ` <small style="color:var(--text-muted);font-weight:500;">(${(r.Reward / 1000000).toFixed(2)} M)</small>`
@@ -2498,9 +2507,14 @@
       return `
         <tr class="${rowClasses}">
           <td class="text-center">
-            <button type="button" class="payout-check-btn ${isPaid ? "checked" : ""}" data-payout-key="${escapeHtml(key)}" title="${isPaid ? "คลิกเพื่อเปลี่ยนเป็นรอจ่าย" : "คลิกเพื่อเช็คว่าจ่ายแล้ว"}">
-              ${isPaid ? "✓" : ""}
-            </button>
+            <div class="payout-action-cell">
+              <button type="button" class="payout-check-btn ${isPaid ? "checked" : ""}" data-payout-key="${escapeHtml(key)}" title="${isPaid ? "คลิกเพื่อเปลี่ยนเป็นรอจ่าย" : "คลิกเพื่อเช็คว่าจ่ายแล้ว"}">
+                ${isPaid ? "✓" : ""}
+              </button>
+              <button type="button" class="payout-dq-btn ${isDq ? "active" : ""}" data-payout-dq="${escapeHtml(key)}" title="${isDq ? "คลิกเพื่อยกเลิกการตัดสิทธิ์" : "ตัดสิทธิ์เนื่องจากมี 2 ไอดี"}">
+                ${isDq ? "ยกเลิก" : "ตัดสิทธิ์"}
+              </button>
+            </div>
           </td>
           <td class="text-center" style="font-weight:700;color:var(--text-muted);">${r.Rank}</td>
           <td style="font-weight:700;">${escapeHtml(r.Member)}</td>
@@ -2516,11 +2530,9 @@
     updatePayoutSaveButton();
   }
 
-  function togglePayoutItem(key) {
+  function setPayoutItemStatus(key, nextStatus) {
     const row = state.gxpRewards.find((r) => getPayoutRowKey(r) === key);
     if (!row) return;
-    const currentStatus = getEffectivePayoutStatus(row);
-    const nextStatus = currentStatus === "จ่ายแล้ว" ? "รอจ่าย" : "จ่ายแล้ว";
 
     if (nextStatus === row.Status) {
       payoutDraftMap.delete(key);
@@ -2546,6 +2558,22 @@
     renderPayoutChecklist();
   }
 
+  function togglePayoutItem(key) {
+    const row = state.gxpRewards.find((r) => getPayoutRowKey(r) === key);
+    if (!row) return;
+    const currentStatus = getEffectivePayoutStatus(row);
+    const nextStatus = currentStatus === "จ่ายแล้ว" ? "รอจ่าย" : "จ่ายแล้ว";
+    setPayoutItemStatus(key, nextStatus);
+  }
+
+  function togglePayoutDisqualify(key) {
+    const row = state.gxpRewards.find((r) => getPayoutRowKey(r) === key);
+    if (!row) return;
+    const currentStatus = getEffectivePayoutStatus(row);
+    const nextStatus = currentStatus.startsWith("ตัดสิทธิ์") ? "รอจ่าย" : "ตัดสิทธิ์ (2 ไอดี)";
+    setPayoutItemStatus(key, nextStatus);
+  }
+
   async function copyUnpaidPayoutList() {
     const roundSel = $("payoutRoundSelect");
     const statusEl = $("payoutSaveStatus");
@@ -2555,7 +2583,7 @@
       .filter((r) => r.roundKey === roundSel.value)
       .sort((a, b) => a.Rank - b.Rank);
 
-    const unpaid = roundRows.filter((r) => getEffectivePayoutStatus(r) !== "จ่ายแล้ว");
+    const unpaid = roundRows.filter((r) => getEffectivePayoutStatus(r) === "รอจ่าย");
     if (!unpaid.length) {
       if (statusEl) {
         statusEl.className = "gxp-discord-status ok";
@@ -2892,6 +2920,11 @@
     if ($("btnSavePayoutChecklist")) $("btnSavePayoutChecklist").addEventListener("click", savePayoutChecklist);
     if ($("payoutTableBody")) {
       $("payoutTableBody").addEventListener("click", (e) => {
+        const dqBtn = e.target.closest("[data-payout-dq]");
+        if (dqBtn) {
+          togglePayoutDisqualify(dqBtn.dataset.payoutDq);
+          return;
+        }
         const btn = e.target.closest("[data-payout-key]");
         if (!btn) return;
         togglePayoutItem(btn.dataset.payoutKey);

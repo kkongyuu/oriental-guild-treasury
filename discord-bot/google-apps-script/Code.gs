@@ -1099,7 +1099,10 @@ function handleUpdateGxpPayoutStatus(data) {
     const rt = String(u.reportTitle || "").trim();
     const mem = String(u.member || "").trim().toLowerCase();
     const rk = String(u.rank || "").trim();
-    const st = String(u.status || "รอจ่าย").trim() === "จ่ายแล้ว" ? "จ่ายแล้ว" : "รอจ่าย";
+    const rawSt = String(u.status || "รอจ่าย").trim();
+    let st = "รอจ่าย";
+    if (rawSt === "จ่ายแล้ว") st = "จ่ายแล้ว";
+    else if (rawSt.indexOf("ตัดสิทธิ์") === 0) st = "ตัดสิทธิ์ (2 ไอดี)";
     if (mem) byMember[`${rd}|${rt}|${mem}`] = st;
     if (rk) byRank[`${rd}|${rt}|#${rk}`] = st;
   });
@@ -1133,7 +1136,8 @@ function handleUpdateGxpPayoutStatus(data) {
     let finalStatus = oldStatus;
     if (nextStatus !== undefined) {
       finalStatus = nextStatus;
-      outStatusCols.push([nextStatus, nextStatus === "จ่ายแล้ว" ? nowStr : ""]);
+      const stamped = (nextStatus === "จ่ายแล้ว" || nextStatus.indexOf("ตัดสิทธิ์") === 0) ? nowStr : "";
+      outStatusCols.push([nextStatus, stamped]);
       updatedCount += 1;
 
       if (oldStatus !== "จ่ายแล้ว" && nextStatus === "จ่ายแล้ว") {
@@ -1153,11 +1157,13 @@ function handleUpdateGxpPayoutStatus(data) {
     if (!roundStats[rKey]) {
       roundStats[rKey] = { total: 0, paid: 0, totalReward: 0, paidReward: 0, title: rt };
     }
-    roundStats[rKey].total += 1;
-    roundStats[rKey].totalReward += rewardVal;
-    if (finalStatus === "จ่ายแล้ว") {
-      roundStats[rKey].paid += 1;
-      roundStats[rKey].paidReward += rewardVal;
+    if (finalStatus.indexOf("ตัดสิทธิ์") !== 0) {
+      roundStats[rKey].total += 1;
+      roundStats[rKey].totalReward += rewardVal;
+      if (finalStatus === "จ่ายแล้ว") {
+        roundStats[rKey].paid += 1;
+        roundStats[rKey].paidReward += rewardVal;
+      }
     }
   }
 
