@@ -44,6 +44,7 @@
     transactions: [],
     items: [],
     dues: [],
+    gxpRewards: [],
     gxpMembers: [],
     filteredTransactions: [],
     isLive: false,
@@ -58,6 +59,7 @@
   let editItemImgBase64 = "";
   let itemBatchQueue = [];
   let priceDraftMap = new Map(); // key = ItemID -> { itemId, itemName, buyPrice, sellPrice, origBuy, origSell }
+  let payoutDraftMap = new Map(); // key = roundKey|Rank|Member -> { roundDate, reportTitle, rank, member, status, origStatus }
   let publicLogFilter = "all";
   let publicLogShowAll = false;
 
@@ -292,6 +294,44 @@
     }));
   }
 
+  function mapGxpRewardRows(rows) {
+    const mapped = rows
+      .map((r, idx) => {
+        const roundDate = String(r.RoundDate || r["วันที่"] || "").trim();
+        const reportTitle = String(r.ReportTitle || r["หัวข้อ"] || "รางวัล GXP").trim();
+        const rank = Math.round(parseNumber(r.Rank ?? r["ลำดับ"])) || (idx + 1);
+        const member = String(r.Member || r["ชื่อสมาชิก"] || "").trim();
+        const gxp = parseNumber(r.GXP);
+        const reward = parseNumber(r.Reward ?? r["รางวัล"]);
+        const condition = String(r.Condition || r["เงื่อนไข"] || "-").trim();
+        const rawStatus = String(r.Status || r["สถานะ"] || "รอจ่าย").trim();
+        const status = rawStatus === "จ่ายแล้ว" ? "จ่ายแล้ว" : "รอจ่าย";
+        const savedAt = String(r.SavedAt || r["บันทึกเมื่อ"] || "").trim();
+        return {
+          RoundDate: roundDate,
+          ReportTitle: reportTitle,
+          roundKey: `${roundDate}|${reportTitle}`,
+          Rank: rank,
+          Member: member,
+          GXP: gxp,
+          Reward: reward,
+          Condition: condition,
+          Status: status,
+          SavedAt: savedAt,
+          _origIndex: idx
+        };
+      })
+      .filter((r) => r.Member && r.Member !== "-");
+
+    // ถ้าในรอบเดียวกันมีรายการซ้ำ (เช่น กดบันทึกซ้ำวันเดียวกัน) ให้ใช้แถวล่าสุดเป็นหลัก
+    const dedup = new Map();
+    mapped.forEach((r) => {
+      const key = `${r.roundKey}|${r.Rank}|${r.Member.toLowerCase()}`;
+      dedup.set(key, r);
+    });
+    return [...dedup.values()];
+  }
+
   async function loadAllData() {
     const sheetId = String(CFG.googleSheetId || "").trim();
     const statusBadge = $("syncStatusBadge");
@@ -334,7 +374,8 @@
       state.transactions = mapTransactionRows(txRows);
       state.items = mapItemRows(itemRows);
       state.dues = mapDuesRows(duesRows);
-      state.gxpMembers = [...new Set(gxpRows.map((r) => String(r.Member || r["ชื่อสมาชิก"] || "").trim()).filter((m) => m && m !== "-"))];
+      state.gxpRewards = mapGxpRewardRows(gxpRows);
+      state.gxpMembers = [...new Set(state.gxpRewards.map((r) => r.Member).filter((m) => m && m !== "-"))];
       state.isLive = true;
       state.lastSync = new Date();
 
@@ -386,6 +427,7 @@
     renderPriceManager();
     renderLeaderboard();
     renderDues();
+    renderPayoutChecklist();
   }
 
   function populateDynamicFilters() {
@@ -2314,6 +2356,291 @@
     }
   }
 
+  // ---------- Payout Checklist (GXP_Rewards) ----------
+  function getPayoutRowKey(row) {
+    return `${row.roundKey}|${row.Rank}|${row.Member}`;
+  }
+
+  function getEffectivePayoutStatus(row) {
+    const key = getPayoutRowKey(row);
+    const draft = payoutDraftMap.get(key);
+    return draft ? draft.status : row.Status;
+  }
+
+  function getPayoutRounds() {
+    const map = new Map();
+    state.gxpRewards.forEach((r) => {
+      if (!map.has(r.roundKey)) {
+        map.set(r.roundKey, {
+          roundKey: r.roundKey,
+          roundDate: r.RoundDate,
+          reportTitle: r.ReportTitle,
+          count: 0,
+          totalReward: 0,
+          latestIndex: r._origIndex
+        });
+      }
+      const g = map.get(r.roundKey);
+      g.count += 1;
+      g.totalReward += r.Reward;
+      if (r._origIndex > g.latestIndex) g.latestIndex = r._origIndex;
+    });
+    return [...map.values()].sort((a, b) =>
+      String(b.roundDate || "").localeCompare(String(a.roundDate || "")) || b.latestIndex - a.latestIndex
+    );
+  }
+
+  function updatePayoutSaveButton() {
+    const btn = $("btnSavePayoutChecklist");
+    if (!btn) return;
+    const count = payoutDraftMap.size;
+    btn.disabled = count === 0;
+    btn.textContent = `บันทึกเช็คลิสต์ (${count})`;
+  }
+
+  function renderPayoutChecklist() {
+    const roundSel = $("payoutRoundSelect");
+    const tbody = $("payoutTableBody");
+    if (!roundSel || !tbody) return;
+
+    const rounds = getPayoutRounds();
+    const prevVal = roundSel.value;
+
+    if (!rounds.length) {
+      roundSel.innerHTML = `<option value="">ยังไม่มีรอบการแจกเงิน</option>`;
+      $("payoutPaidCount").textContent = "0";
+      $("payoutTotalCount").textContent = "0";
+      $("payoutPctText").textContent = "0%";
+      $("payoutPaidMoney").textContent = formatMoney(0);
+      $("payoutRemainMoney").textContent = formatMoney(0);
+      $("payoutProgressFill").style.width = "0%";
+      tbody.innerHTML = `<tr><td colspan="8" class="empty-state">ยังไม่มีรายชื่อการแจกเงินในแท็บ GXP_Rewards</td></tr>`;
+      updatePayoutSaveButton();
+      return;
+    }
+
+    roundSel.innerHTML = rounds.map((rd) => {
+      const label = `${rd.roundDate || "-"} • ${rd.reportTitle} (${rd.count} คน)`;
+      return `<option value="${escapeHtml(rd.roundKey)}">${escapeHtml(label)}</option>`;
+    }).join("");
+
+    if (prevVal && rounds.some((r) => r.roundKey === prevVal)) {
+      roundSel.value = prevVal;
+    } else {
+      roundSel.value = rounds[0].roundKey;
+    }
+
+    const activeRoundKey = roundSel.value;
+    const roundRows = state.gxpRewards
+      .filter((r) => r.roundKey === activeRoundKey)
+      .sort((a, b) => a.Rank - b.Rank || a._origIndex - b._origIndex);
+
+    // Summary KPIs for the selected round (live with draft)
+    let paidCount = 0;
+    let paidMoney = 0;
+    let totalMoney = 0;
+    roundRows.forEach((r) => {
+      const eff = getEffectivePayoutStatus(r);
+      totalMoney += r.Reward;
+      if (eff === "จ่ายแล้ว") {
+        paidCount += 1;
+        paidMoney += r.Reward;
+      }
+    });
+    const totalCount = roundRows.length;
+    const remainMoney = Math.max(0, totalMoney - paidMoney);
+    const pct = totalCount > 0 ? Math.round((paidCount / totalCount) * 100) : 0;
+
+    $("payoutPaidCount").textContent = String(paidCount);
+    $("payoutTotalCount").textContent = String(totalCount);
+    $("payoutPctText").textContent = `${pct}%`;
+    $("payoutPaidMoney").textContent = formatMoney(paidMoney);
+    $("payoutRemainMoney").textContent = formatMoney(remainMoney);
+    $("payoutProgressFill").style.width = `${pct}%`;
+
+    const q = String($("payoutSearch")?.value || "").trim().toLowerCase();
+    const stFilter = String($("payoutStatusFilter")?.value || "");
+
+    const filtered = roundRows.filter((r) => {
+      const eff = getEffectivePayoutStatus(r);
+      if (stFilter && eff !== stFilter) return false;
+      if (q) {
+        const hay = `${r.Rank} ${r.Member} ${r.Condition}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+
+    if (!filtered.length) {
+      tbody.innerHTML = `<tr><td colspan="8" class="empty-state">ไม่พบรายชื่อตามเงื่อนไขที่ค้นหา</td></tr>`;
+      updatePayoutSaveButton();
+      return;
+    }
+
+    tbody.innerHTML = filtered.map((r) => {
+      const key = getPayoutRowKey(r);
+      const eff = getEffectivePayoutStatus(r);
+      const isPaid = eff === "จ่ายแล้ว";
+      const isDirty = payoutDraftMap.has(key);
+      const rowClasses = [
+        isPaid ? "payout-row-paid" : "",
+        isDirty ? "payout-row-dirty" : ""
+      ].filter(Boolean).join(" ");
+
+      const statusBadge = isPaid
+        ? `<span class="badge badge-ready">จ่ายแล้ว${isDirty ? " *" : ""}</span>`
+        : `<span class="badge badge-unpaid">รอจ่าย${isDirty ? " *" : ""}</span>`;
+
+      const rewardM = r.Reward >= 1000000
+        ? ` <small style="color:var(--text-muted);font-weight:500;">(${(r.Reward / 1000000).toFixed(2)} M)</small>`
+        : "";
+
+      return `
+        <tr class="${rowClasses}">
+          <td class="text-center">
+            <button type="button" class="payout-check-btn ${isPaid ? "checked" : ""}" data-payout-key="${escapeHtml(key)}" title="${isPaid ? "คลิกเพื่อเปลี่ยนเป็นรอจ่าย" : "คลิกเพื่อเช็คว่าจ่ายแล้ว"}">
+              ${isPaid ? "✓" : ""}
+            </button>
+          </td>
+          <td class="text-center" style="font-weight:700;color:var(--text-muted);">${r.Rank}</td>
+          <td style="font-weight:700;">${escapeHtml(r.Member)}</td>
+          <td class="text-right">${r.GXP.toLocaleString("th-TH")}</td>
+          <td class="text-center"><span class="badge badge-dues">${escapeHtml(r.Condition || "-")}</span></td>
+          <td class="text-right amt-plus" style="font-weight:700;">${formatMoney(r.Reward)}${rewardM}</td>
+          <td class="text-center">${statusBadge}</td>
+          <td style="font-size:12px;color:var(--text-muted);">${escapeHtml(isDirty ? "รอการบันทึก..." : (r.SavedAt || "-"))}</td>
+        </tr>
+      `;
+    }).join("");
+
+    updatePayoutSaveButton();
+  }
+
+  function togglePayoutItem(key) {
+    const row = state.gxpRewards.find((r) => getPayoutRowKey(r) === key);
+    if (!row) return;
+    const currentStatus = getEffectivePayoutStatus(row);
+    const nextStatus = currentStatus === "จ่ายแล้ว" ? "รอจ่าย" : "จ่ายแล้ว";
+
+    if (nextStatus === row.Status) {
+      payoutDraftMap.delete(key);
+    } else {
+      payoutDraftMap.set(key, {
+        roundDate: row.RoundDate,
+        reportTitle: row.ReportTitle,
+        rank: row.Rank,
+        member: row.Member,
+        status: nextStatus,
+        origStatus: row.Status
+      });
+    }
+
+    const statusEl = $("payoutSaveStatus");
+    if (statusEl && payoutDraftMap.size > 0) {
+      statusEl.className = "gxp-discord-status";
+      statusEl.textContent = `มีการเปลี่ยนแปลง ${payoutDraftMap.size} คน (อย่าลืมกดบันทึก)`;
+    } else if (statusEl) {
+      statusEl.textContent = "";
+    }
+
+    renderPayoutChecklist();
+  }
+
+  async function copyUnpaidPayoutList() {
+    const roundSel = $("payoutRoundSelect");
+    const statusEl = $("payoutSaveStatus");
+    if (!roundSel || !roundSel.value) return;
+
+    const roundRows = state.gxpRewards
+      .filter((r) => r.roundKey === roundSel.value)
+      .sort((a, b) => a.Rank - b.Rank);
+
+    const unpaid = roundRows.filter((r) => getEffectivePayoutStatus(r) !== "จ่ายแล้ว");
+    if (!unpaid.length) {
+      if (statusEl) {
+        statusEl.className = "gxp-discord-status ok";
+        statusEl.textContent = "แจกครบทุกคนในรอบนี้แล้ว!";
+      }
+      return;
+    }
+
+    const totalRemain = unpaid.reduce((s, r) => s + r.Reward, 0);
+    const header = `รายชื่อรอรับเงินรางวัล (${unpaid[0].ReportTitle}) — เหลือ ${unpaid.length} คน (รวม ${formatMoney(totalRemain)})`;
+    const lines = unpaid.map((r) => `${r.Rank}. ${r.Member} — ${formatMoney(r.Reward)}`);
+    const text = `${header}\n${lines.join("\n")}`;
+
+    try {
+      await navigator.clipboard.writeText(text);
+      if (statusEl) {
+        statusEl.className = "gxp-discord-status ok";
+        statusEl.textContent = `คัดลอกรายชื่อที่ยังไม่ได้รับ ${unpaid.length} คนแล้ว`;
+      }
+    } catch (_) {
+      window.prompt("คัดลอกรายชื่อด้านล่าง:", text);
+    }
+  }
+
+  async function savePayoutChecklist() {
+    const statusEl = $("payoutSaveStatus");
+    const btn = $("btnSavePayoutChecklist");
+    const scriptUrl = String(CFG.appsScriptUrl || "").trim();
+    if (!payoutDraftMap.size) return;
+
+    if (!scriptUrl) {
+      if (statusEl) {
+        statusEl.className = "gxp-discord-status err";
+        statusEl.textContent = "ยังไม่ได้ตั้งค่า Apps Script URL ใน config.js";
+      }
+      return;
+    }
+
+    const updates = [...payoutDraftMap.values()].map((d) => ({
+      roundDate: d.roundDate,
+      reportTitle: d.reportTitle,
+      rank: d.rank,
+      member: d.member,
+      status: d.status
+    }));
+
+    const origText = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = "กำลังบันทึก...";
+    if (statusEl) {
+      statusEl.className = "gxp-discord-status";
+      statusEl.textContent = `กำลังอัปเดตสถานะ ${updates.length} คน ลง Google Sheets...`;
+    }
+
+    try {
+      const res = await fetch(scriptUrl, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        redirect: "follow",
+        body: JSON.stringify({
+          action: "update_gxp_payout_status",
+          updates
+        })
+      });
+      const text = await res.text();
+      let json;
+      try { json = JSON.parse(text); } catch (_) { json = { ok: res.ok }; }
+      if (!json.ok) throw new Error(json.error || `HTTP ${res.status}`);
+
+      payoutDraftMap.clear();
+      if (statusEl) {
+        statusEl.className = "gxp-discord-status ok";
+        statusEl.textContent = `บันทึกสถานะเรียบร้อยแล้ว (${json.updatedCount || updates.length} คน)`;
+      }
+      await loadAllData();
+    } catch (err) {
+      if (statusEl) {
+        statusEl.className = "gxp-discord-status err";
+        statusEl.textContent = `บันทึกไม่สำเร็จ: ${err.message || err}`;
+      }
+      btn.disabled = false;
+      btn.textContent = origText;
+    }
+  }
+
   function bindEvents() {
     document.querySelectorAll(".nav-tab").forEach((btn) => {
       btn.addEventListener("click", () => switchTab(btn.dataset.tab));
@@ -2549,6 +2876,20 @@
     }
     if ($("btnRemoveTxProof")) $("btnRemoveTxProof").addEventListener("click", clearTxProof);
     if ($("txForm")) $("txForm").addEventListener("submit", submitQuickTransaction);
+
+    // Payout Checklist events
+    if ($("payoutRoundSelect")) $("payoutRoundSelect").addEventListener("change", renderPayoutChecklist);
+    if ($("payoutSearch")) $("payoutSearch").addEventListener("input", renderPayoutChecklist);
+    if ($("payoutStatusFilter")) $("payoutStatusFilter").addEventListener("change", renderPayoutChecklist);
+    if ($("btnCopyUnpaidPayout")) $("btnCopyUnpaidPayout").addEventListener("click", copyUnpaidPayoutList);
+    if ($("btnSavePayoutChecklist")) $("btnSavePayoutChecklist").addEventListener("click", savePayoutChecklist);
+    if ($("payoutTableBody")) {
+      $("payoutTableBody").addEventListener("click", (e) => {
+        const btn = e.target.closest("[data-payout-key]");
+        if (!btn) return;
+        togglePayoutItem(btn.dataset.payoutKey);
+      });
+    }
 
     // Quick Add Vault Item Modal events
     if ($("btnSendVaultTable")) $("btnSendVaultTable").addEventListener("click", sendVaultTableNow);

@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=20261223-2" />
+  <link rel="stylesheet" href="styles.css?v=20261227-1" />
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 </head>
@@ -94,6 +94,7 @@
           <button class="nav-tab admin-only" data-tab="vault" role="tab" aria-selected="false">คลังไอเทม</button>
           <button class="nav-tab admin-only" data-tab="prices" role="tab" aria-selected="false">ตั้งราคาสินค้า</button>
           <button class="nav-tab admin-only" data-tab="members" role="tab" aria-selected="false">บริจาค & ค่าบำรุง</button>
+          <button class="nav-tab admin-only" data-tab="payout" role="tab" aria-selected="false">เช็คลิสต์แจกเงิน</button>
           <button class="nav-tab admin-only" data-tab="gxp" role="tab" aria-selected="false">คำนวณรางวัล GXP (OCR)</button>
         </div>
       </nav>
@@ -490,6 +491,68 @@
                 </tr>
               </thead>
               <tbody id="duesTableBody"></tbody>
+            </table>
+          </div>
+        </article>
+      </section>
+
+      <!-- TAB 4.5: PAYOUT CHECKLIST (ADMIN) -->
+      <section id="tab-payout" class="tab-panel admin-only">
+        <article class="card ornate-card">
+          <div class="card-header card-header-wrap">
+            <div>
+              <h2>เช็คลิสต์แจกเงินรางวัลกิลด์</h2>
+              <span class="card-hint">ติ๊กชื่อสมาชิกที่โอน/เทรดเงินให้แล้ว และกดบันทึกเพื่อเก็บสถานะลง Google Sheets</span>
+            </div>
+            <div class="gxp-export-actions">
+              <span id="payoutSaveStatus" class="gxp-discord-status"></span>
+              <button id="btnCopyUnpaidPayout" class="btn btn-sm btn-secondary">คัดลอกรายชื่อที่ยังไม่ได้รับ</button>
+              <button id="btnSavePayoutChecklist" class="btn btn-gold" disabled>บันทึกเช็คลิสต์ (0)</button>
+            </div>
+          </div>
+
+          <!-- Progress Summary -->
+          <div class="payout-progress-card">
+            <div class="payout-stats-row">
+              <div>
+                <span class="kpi-label">ความคืบหน้าการแจก</span>
+                <div class="payout-big-stat"><strong id="payoutPaidCount">0</strong> / <span id="payoutTotalCount">0</span> คน (<span id="payoutPctText">0%</span>)</div>
+              </div>
+              <div class="payout-money-stats">
+                <span>แจกแล้ว: <strong id="payoutPaidMoney" class="amt-plus">0 GILL</strong></span>
+                <span>คงค้างรอแจก: <strong id="payoutRemainMoney" style="color: var(--gold-bright);">0 GILL</strong></span>
+              </div>
+            </div>
+            <div class="progress-track" style="height: 11px; margin-top: 10px;">
+              <div id="payoutProgressFill" class="progress-fill" style="width: 0%;"></div>
+            </div>
+          </div>
+
+          <div class="filters-bar" style="margin-top: 16px;">
+            <select id="payoutRoundSelect" class="select"></select>
+            <input type="search" id="payoutSearch" class="input" placeholder="ค้นหาชื่อตัวละคร หรือ ID สมาชิก..." />
+            <select id="payoutStatusFilter" class="select">
+              <option value="">สถานะ: ทั้งหมด</option>
+              <option value="รอจ่าย">ยังไม่ได้รับ (รอจ่าย)</option>
+              <option value="จ่ายแล้ว">ได้รับแล้ว (จ่ายแล้ว)</option>
+            </select>
+          </div>
+
+          <div class="table-responsive">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th class="text-center" style="width: 78px;">เช็คแจก</th>
+                  <th class="text-center" style="width: 58px;">ลำดับ</th>
+                  <th>รายชื่อสมาชิก (ตัวละคร / ID)</th>
+                  <th class="text-right" style="width: 110px;">GXP</th>
+                  <th class="text-center" style="width: 90px;">สัดส่วน</th>
+                  <th class="text-right" style="width: 165px;">เงินรางวัลที่ได้รับ</th>
+                  <th class="text-center" style="width: 120px;">สถานะ</th>
+                  <th style="width: 150px;">บันทึกเมื่อ</th>
+                </tr>
+              </thead>
+              <tbody id="payoutTableBody"></tbody>
             </table>
           </div>
         </article>
@@ -1050,10 +1113,10 @@
     </button>
   </aside>
 
-  <script src="config.js?v=20261223-2"></script>
-  <script src="items-catalog.js?v=20261223-2"></script>
-  <script src="app.js?v=20261223-2"></script>
-  <script src="ocr-gxp.js?v=20261223-2"></script>
+  <script src="config.js?v=20261227-1"></script>
+  <script src="items-catalog.js?v=20261227-1"></script>
+  <script src="app.js?v=20261227-1"></script>
+  <script src="ocr-gxp.js?v=20261227-1"></script>
   <script>
     if ("serviceWorker" in navigator) {
       window.addEventListener("load", () => {

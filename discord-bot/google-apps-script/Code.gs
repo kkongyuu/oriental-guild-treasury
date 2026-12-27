@@ -625,6 +625,13 @@ function doPost(e) {
         .setMimeType(ContentService.MimeType.JSON);
     }
 
+    if (data.action === "update_gxp_payout_status") {
+      const result = handleUpdateGxpPayoutStatus(data);
+      return ContentService
+        .createTextOutput(JSON.stringify(result))
+        .setMimeType(ContentService.MimeType.JSON);
+    }
+
     return ContentService
       .createTextOutput(JSON.stringify({ ok: false, error: "Unknown action" }))
       .setMimeType(ContentService.MimeType.JSON);
@@ -1072,6 +1079,62 @@ function handleSaveGxpRewards(data) {
   }
 
   return { ok: true, savedRows, txId, discordSent };
+}
+
+function handleUpdateGxpPayoutStatus(data) {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const sheet = ss.getSheetByName(CONFIG.SHEETS.GXP_REWARDS);
+  if (!sheet) throw new Error(`ไม่พบแท็บ ${CONFIG.SHEETS.GXP_REWARDS}`);
+
+  const updates = Array.isArray(data.updates) ? data.updates : [];
+  if (!updates.length) throw new Error("ไม่มีรายการที่จะอัปเดตสถานะ");
+
+  const lastRow = sheet.getLastRow();
+  if (lastRow < 2) throw new Error("ยังไม่มีข้อมูลในแท็บ GXP_Rewards");
+
+  const byMember = {};
+  const byRank = {};
+  updates.forEach((u) => {
+    const rd = String(u.roundDate || "").trim();
+    const rt = String(u.reportTitle || "").trim();
+    const mem = String(u.member || "").trim().toLowerCase();
+    const rk = String(u.rank || "").trim();
+    const st = String(u.status || "รอจ่าย").trim() === "จ่ายแล้ว" ? "จ่ายแล้ว" : "รอจ่าย";
+    if (mem) byMember[`${rd}|${rt}|${mem}`] = st;
+    if (rk) byRank[`${rd}|${rt}|#${rk}`] = st;
+  });
+
+  const nowStr = Utilities.formatDate(new Date(), "Asia/Bangkok", "yyyy-MM-dd HH:mm:ss");
+  const rows = sheet.getRange(2, 1, lastRow - 1, 9).getValues();
+  const outStatusCols = [];
+  let updatedCount = 0;
+
+  for (let i = 0; i < rows.length; i++) {
+    const r = rows[i];
+    const rd = r[0] instanceof Date
+      ? Utilities.formatDate(r[0], "Asia/Bangkok", "yyyy-MM-dd")
+      : String(r[0] || "").trim();
+    const rt = String(r[1] || "").trim();
+    const rk = String(r[2] || "").trim();
+    const mem = String(r[3] || "").trim().toLowerCase();
+
+    const kMem = `${rd}|${rt}|${mem}`;
+    const kRank = `${rd}|${rt}|#${rk}`;
+    const nextStatus = byMember[kMem] !== undefined ? byMember[kMem] : byRank[kRank];
+
+    if (nextStatus !== undefined) {
+      outStatusCols.push([nextStatus, nextStatus === "จ่ายแล้ว" ? nowStr : ""]);
+      updatedCount += 1;
+    } else {
+      outStatusCols.push([r[7], r[8]]);
+    }
+  }
+
+  if (updatedCount > 0) {
+    sheet.getRange(2, 8, outStatusCols.length, 2).setValues(outStatusCols);
+  }
+
+  return { ok: true, updatedCount, savedAt: nowStr };
 }
 
 function generateNextId(sheet, prefix) {

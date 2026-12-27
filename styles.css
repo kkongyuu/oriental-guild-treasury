@@ -2079,6 +2079,82 @@ body.admin-unlocked .public-only {
   color: #cbd5e1;
 }
 
+/* ================= PAYOUT CHECKLIST ================= */
+.payout-progress-card {
+  padding: 16px 18px;
+  border-radius: var(--radius-sm);
+  background: rgba(8, 12, 22, 0.68);
+  border: 1px solid var(--border);
+}
+
+.payout-stats-row {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.payout-big-stat {
+  font-size: 1.35rem;
+  font-weight: 700;
+  color: #fff;
+  font-variant-numeric: tabular-nums;
+}
+
+.payout-big-stat strong {
+  color: #4ade80;
+}
+
+.payout-money-stats {
+  display: flex;
+  gap: 18px;
+  flex-wrap: wrap;
+  font-size: 0.88rem;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.payout-check-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  border: 2px solid rgba(245, 185, 66, 0.45);
+  background: rgba(8, 12, 22, 0.8);
+  color: transparent;
+  font-size: 1rem;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.15s ease;
+}
+
+.payout-check-btn:hover {
+  border-color: var(--gold);
+  transform: scale(1.06);
+}
+
+.payout-check-btn.checked {
+  background: linear-gradient(135deg, #22c55e, #16a34a);
+  border-color: #4ade80;
+  color: #fff;
+  box-shadow: 0 0 14px rgba(34, 197, 94, 0.4);
+}
+
+.payout-row-paid {
+  background: rgba(34, 197, 94, 0.06);
+}
+
+.payout-row-paid td:nth-child(3) strong {
+  color: #86efac;
+}
+
+.payout-row-dirty {
+  outline: 1px solid rgba(245, 185, 66, 0.55);
+}
+
 @media (max-width: 1120px) {
   .shop-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
