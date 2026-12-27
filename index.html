@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=20261227-1" />
+  <link rel="stylesheet" href="styles.css?v=20261227-2" />
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 </head>
@@ -506,6 +506,10 @@
             </div>
             <div class="gxp-export-actions">
               <span id="payoutSaveStatus" class="gxp-discord-status"></span>
+              <label class="inline-check" style="margin: 0; font-size: 13px;">
+                <input type="checkbox" id="payoutRecordExpense" checked />
+                <span>หักรายจ่ายกิลด์ &amp; แจ้ง Discord</span>
+              </label>
               <button id="btnCopyUnpaidPayout" class="btn btn-sm btn-secondary">คัดลอกรายชื่อที่ยังไม่ได้รับ</button>
               <button id="btnSavePayoutChecklist" class="btn btn-gold" disabled>บันทึกเช็คลิสต์ (0)</button>
             </div>
@@ -1113,10 +1117,10 @@
     </button>
   </aside>
 
-  <script src="config.js?v=20261227-1"></script>
-  <script src="items-catalog.js?v=20261227-1"></script>
-  <script src="app.js?v=20261227-1"></script>
-  <script src="ocr-gxp.js?v=20261227-1"></script>
+  <script src="config.js?v=20261227-2"></script>
+  <script src="items-catalog.js?v=20261227-2"></script>
+  <script src="app.js?v=20261227-2"></script>
+  <script src="ocr-gxp.js?v=20261227-2"></script>
   <script>
     if ("serviceWorker" in navigator) {
       window.addEventListener("load", () => {

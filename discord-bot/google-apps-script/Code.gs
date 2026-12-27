@@ -1104,10 +1104,14 @@ function handleUpdateGxpPayoutStatus(data) {
     if (rk) byRank[`${rd}|${rt}|#${rk}`] = st;
   });
 
-  const nowStr = Utilities.formatDate(new Date(), "Asia/Bangkok", "yyyy-MM-dd HH:mm:ss");
+  const now = new Date();
+  const today = Utilities.formatDate(now, "Asia/Bangkok", "yyyy-MM-dd");
+  const nowStr = Utilities.formatDate(now, "Asia/Bangkok", "yyyy-MM-dd HH:mm:ss");
   const rows = sheet.getRange(2, 1, lastRow - 1, 9).getValues();
   const outStatusCols = [];
   let updatedCount = 0;
+  const newlyPaid = [];
+  const roundStats = {};
 
   for (let i = 0; i < rows.length; i++) {
     const r = rows[i];
@@ -1116,17 +1120,44 @@ function handleUpdateGxpPayoutStatus(data) {
       : String(r[0] || "").trim();
     const rt = String(r[1] || "").trim();
     const rk = String(r[2] || "").trim();
-    const mem = String(r[3] || "").trim().toLowerCase();
+    const memRaw = String(r[3] || "").trim();
+    const mem = memRaw.toLowerCase();
+    const rewardVal = Math.abs(parseNum(r[5]));
+    const oldStatus = String(r[7] || "รอจ่าย").trim();
+    const rKey = `${rd}|${rt}`;
 
     const kMem = `${rd}|${rt}|${mem}`;
     const kRank = `${rd}|${rt}|#${rk}`;
     const nextStatus = byMember[kMem] !== undefined ? byMember[kMem] : byRank[kRank];
 
+    let finalStatus = oldStatus;
     if (nextStatus !== undefined) {
+      finalStatus = nextStatus;
       outStatusCols.push([nextStatus, nextStatus === "จ่ายแล้ว" ? nowStr : ""]);
       updatedCount += 1;
+
+      if (oldStatus !== "จ่ายแล้ว" && nextStatus === "จ่ายแล้ว") {
+        newlyPaid.push({
+          roundDate: rd,
+          reportTitle: rt,
+          roundKey: rKey,
+          rank: rk,
+          member: memRaw,
+          reward: rewardVal
+        });
+      }
     } else {
       outStatusCols.push([r[7], r[8]]);
+    }
+
+    if (!roundStats[rKey]) {
+      roundStats[rKey] = { total: 0, paid: 0, totalReward: 0, paidReward: 0, title: rt };
+    }
+    roundStats[rKey].total += 1;
+    roundStats[rKey].totalReward += rewardVal;
+    if (finalStatus === "จ่ายแล้ว") {
+      roundStats[rKey].paid += 1;
+      roundStats[rKey].paidReward += rewardVal;
     }
   }
 
@@ -1134,7 +1165,73 @@ function handleUpdateGxpPayoutStatus(data) {
     sheet.getRange(2, 8, outStatusCols.length, 2).setValues(outStatusCols);
   }
 
-  return { ok: true, updatedCount, savedAt: nowStr };
+  // หักเป็นรายจ่ายกองกลางในแท็บ Transactions (เฉพาะรายการที่เปลี่ยนเป็น "จ่ายแล้ว" ใหม่ ป้องกันหักซ้ำ)
+  let txId = "";
+  let deductedAmount = 0;
+  let discordSent = false;
+
+  if (newlyPaid.length > 0) {
+    deductedAmount = newlyPaid.reduce((s, item) => s + item.reward, 0);
+    const primaryRound = roundStats[newlyPaid[0].roundKey] || { total: newlyPaid.length, paid: newlyPaid.length, title: newlyPaid[0].reportTitle };
+    const categoryName = "เงินรางวัลบริจาคประจำสัปดาห์";
+
+    if (data.recordExpense !== false && deductedAmount > 0) {
+      const txSheet = ss.getSheetByName(CONFIG.SHEETS.TRANSACTIONS);
+      if (txSheet) {
+        txId = generateNextId(txSheet, "TX");
+        const memberLabel = newlyPaid.length === 1 ? newlyPaid[0].member : `สมาชิก ${newlyPaid.length} คน`;
+        const descLabel = newlyPaid.length === 1
+          ? `${categoryName} — ${newlyPaid[0].member}`
+          : `${categoryName} (${newlyPaid.length} คน • ${primaryRound.title || "รอบล่าสุด"})`;
+        const noteList = newlyPaid.map((p) => `#${p.rank} ${p.member} (${formatNum(p.reward)})`).join(", ");
+        const noteTrimmed = noteList.length > 450 ? noteList.slice(0, 447) + "..." : noteList;
+
+        txSheet.appendRow([
+          txId,
+          today,
+          "รายจ่าย",
+          categoryName,
+          memberLabel,
+          descLabel,
+          deductedAmount,
+          "",
+          "เหรัญญิกกิลด์",
+          noteTrimmed
+        ]);
+      }
+    }
+
+    if (data.sendDiscord !== false && isWebhookConfigured()) {
+      const balance = computeCurrentBalance(ss);
+      const maxLines = 18;
+      const lines = newlyPaid.slice(0, maxLines).map((p) =>
+        `▪ \`#${String(p.rank).padStart(2, "0")}\` **${p.member}** — **${formatNum(p.reward)} ${CONFIG.CURRENCY}**`
+      );
+      if (newlyPaid.length > maxLines) {
+        lines.push(`… และอีก **${newlyPaid.length - maxLines}** คน`);
+      }
+
+      const embed = {
+        author: baseAuthor(),
+        title: `✦ ${categoryName}${txId ? "  |  " + txId : ""}`,
+        description: `\`\`\`diff\n- ${formatNum(deductedAmount)} ${CONFIG.CURRENCY}\n\`\`\`**จ่ายรางวัลแล้ว (${newlyPaid.length} คน):**\n${lines.join("\n")}\n──────────────────────────`,
+        color: 0xe11d48,
+        thumbnail: { url: ASSETS.RABBIT_MERCHANT },
+        fields: [
+          { name: "หมวดหมู่", value: `\`รายจ่าย\` • ${categoryName}`, inline: true },
+          { name: "ความคืบหน้ารอบนี้", value: `**${primaryRound.paid} / ${primaryRound.total}** คน`, inline: true },
+          { name: "ยอดกองกลางคงเหลือ", value: `**${formatNum(balance)} ${CONFIG.CURRENCY}**`, inline: true }
+        ],
+        footer: baseFooter("Oriental Treasury Ledger"),
+        timestamp: now.toISOString()
+      };
+
+      sendWebhook({ embeds: [embed] });
+      discordSent = true;
+    }
+  }
+
+  return { ok: true, updatedCount, savedAt: nowStr, txId, deductedAmount, discordSent };
 }
 
 function generateNextId(sheet, prefix) {

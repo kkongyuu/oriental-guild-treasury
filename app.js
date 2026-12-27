@@ -2610,6 +2610,8 @@
       statusEl.textContent = `กำลังอัปเดตสถานะ ${updates.length} คน ลง Google Sheets...`;
     }
 
+    const recordAndNotify = $("payoutRecordExpense") ? $("payoutRecordExpense").checked : true;
+
     try {
       const res = await fetch(scriptUrl, {
         method: "POST",
@@ -2617,7 +2619,9 @@
         redirect: "follow",
         body: JSON.stringify({
           action: "update_gxp_payout_status",
-          updates
+          updates,
+          recordExpense: recordAndNotify,
+          sendDiscord: recordAndNotify
         })
       });
       const text = await res.text();
@@ -2628,7 +2632,10 @@
       payoutDraftMap.clear();
       if (statusEl) {
         statusEl.className = "gxp-discord-status ok";
-        statusEl.textContent = `บันทึกสถานะเรียบร้อยแล้ว (${json.updatedCount || updates.length} คน)`;
+        const extra = [];
+        if (json.txId) extra.push(`หักรายจ่าย ${json.txId} (${formatMoney(json.deductedAmount || 0)})`);
+        if (json.discordSent) extra.push("แจ้ง Discord แล้ว");
+        statusEl.textContent = `บันทึกสถานะเรียบร้อยแล้ว (${json.updatedCount || updates.length} คน)${extra.length ? " • " + extra.join(" • ") : ""}`;
       }
       await loadAllData();
     } catch (err) {
