@@ -1179,7 +1179,8 @@ function handleUpdateGxpPayoutStatus(data) {
   if (newlyPaid.length > 0) {
     deductedAmount = newlyPaid.reduce((s, item) => s + item.reward, 0);
     const primaryRound = roundStats[newlyPaid[0].roundKey] || { total: newlyPaid.length, paid: newlyPaid.length, title: newlyPaid[0].reportTitle };
-    const categoryName = "เงินรางวัลบริจาคประจำสัปดาห์";
+    const isStaffRound = String(primaryRound.title || "").indexOf("เจ้าหน้าที่") !== -1;
+    const categoryName = isStaffRound ? "เงินเจ้าหน้าที่กิลด์" : "เงินรางวัลบริจาคประจำสัปดาห์";
 
     if (data.recordExpense !== false && deductedAmount > 0) {
       const txSheet = ss.getSheetByName(CONFIG.SHEETS.TRANSACTIONS);
