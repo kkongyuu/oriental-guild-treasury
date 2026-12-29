@@ -54,6 +54,7 @@
   let monthlyChartInstance = null;
   let categoryChartInstance = null;
   let txProofBase64 = "";
+  let txBuyItemExistingProofUrl = "";
   let itemProofBase64 = "";
   let itemExistingProofUrl = "";
   let editItemImgBase64 = "";
@@ -1469,11 +1470,149 @@
     $("txRecorderInput").value = localStorage.getItem("oriental_recorder_name") || CFG.treasurerName || "เหรัญญิกกิลด์";
     document.querySelectorAll("#txModal .tx-pill").forEach((p) => p.classList.toggle("active", p.dataset.txType === "รายรับ"));
     clearTxProof();
+    txBuyItemExistingProofUrl = "";
+    if ($("txBuyToVaultCheck")) $("txBuyToVaultCheck").checked = false;
+    if ($("txBuyToVaultWrap")) $("txBuyToVaultWrap").style.display = "none";
+    if ($("txBuyToVaultFields")) $("txBuyToVaultFields").style.display = "none";
+    if ($("txBuyPreviewText")) { $("txBuyPreviewText").style.display = "none"; $("txBuyPreviewText").textContent = ""; }
     const st = $("txFormStatus");
     if (st) { st.textContent = ""; st.className = "gxp-discord-status"; }
     modal.classList.add("open");
     modal.setAttribute("aria-hidden", "false");
     setTimeout(() => { $("txAmountInput").focus(); }, 60);
+  }
+
+  function syncTxBuyToVaultUI() {
+    const isExpense = ($("txTypeInput")?.value || "") === "รายจ่าย";
+    const wrap = $("txBuyToVaultWrap");
+    const chk = $("txBuyToVaultCheck");
+    const fields = $("txBuyToVaultFields");
+    if (wrap) wrap.style.display = isExpense ? "block" : "none";
+    if (!isExpense && chk) chk.checked = false;
+    const active = isExpense && Boolean(chk && chk.checked);
+    if (fields) fields.style.display = active ? "block" : "none";
+    if (active) {
+      if ($("txCategoryInput")) $("txCategoryInput").value = "รับซื้อไอเทมเข้าคลัง";
+      if ($("txMemberInput") && !$("txMemberInput").value.trim()) $("txMemberInput").placeholder = "ชื่อผู้ขาย / ตลาดกลาง";
+      updateTxBuyCalc();
+    } else {
+      if ($("txMemberInput")) $("txMemberInput").placeholder = "เช่น Boomduol, KKONGYUU";
+      if ($("txBuyPreviewText")) $("txBuyPreviewText").style.display = "none";
+    }
+  }
+
+  function updateTxBuyCalc(source) {
+    const active = ($("txTypeInput")?.value || "") === "รายจ่าย" && Boolean($("txBuyToVaultCheck")?.checked);
+    const previewEl = $("txBuyPreviewText");
+    if (!active) {
+      if (previewEl) previewEl.style.display = "none";
+      return;
+    }
+
+    const itemName = String($("txBuyItemName")?.value || "").trim();
+    const qty = Math.abs(parseNumber($("txBuyItemQty")?.value));
+    let total = Math.abs(parseNumber($("txAmountInput")?.value));
+    let unit = Math.abs(parseNumber($("txBuyUnitPrice")?.value));
+
+    if (source === "unit" || source === "qty") {
+      if (qty > 0 && unit > 0) {
+        total = Math.round(qty * unit * 100) / 100;
+        if ($("txAmountInput")) $("txAmountInput").value = total;
+      } else if (qty > 0 && total > 0 && source === "qty") {
+        unit = Math.round((total / qty) * 100) / 100;
+        if ($("txBuyUnitPrice")) $("txBuyUnitPrice").value = unit;
+      }
+    } else if (source === "total") {
+      if (qty > 0 && total > 0) {
+        unit = Math.round((total / qty) * 100) / 100;
+        if ($("txBuyUnitPrice")) $("txBuyUnitPrice").value = unit;
+      }
+    }
+
+    const effectiveUnit = unit > 0 ? unit : (qty > 0 && total > 0 ? Math.round((total / qty) * 100) / 100 : 0);
+
+    // เติมรายละเอียดอัตโนมัติถ้ายังว่างหรือเป็นข้อความอัตโนมัติเดิม
+    const descEl = $("txDescInput");
+    if (descEl && itemName && qty > 0) {
+      const cur = descEl.value.trim();
+      if (!cur || cur.startsWith("ซื้อ ")) {
+        descEl.value = effectiveUnit > 0
+          ? `ซื้อ ${itemName} ×${qty} เข้าคลัง (ชิ้นละ ${formatMoney(effectiveUnit)})`
+          : `ซื้อ ${itemName} ×${qty} เข้าคลัง`;
+      }
+    }
+
+    if (previewEl) {
+      if (itemName && qty > 0 && total > 0) {
+        previewEl.style.display = "block";
+        previewEl.innerHTML = `หักเงินกองกลาง <strong>-${formatMoney(total)}</strong> → เพิ่ม <strong>${escapeHtml(itemName)} ×${qty}</strong> เข้าคลัง (ทุนซื้อเฉลี่ย <strong>${formatMoney(effectiveUnit)}/ชิ้น</strong>)`;
+      } else {
+        previewEl.style.display = "none";
+      }
+    }
+  }
+
+  function renderTxBuyItemPicker(query) {
+    const dd = $("txBuyItemPickerDropdown");
+    if (!dd) return;
+
+    const stacked = computeStackedShopItems();
+    const catalog = Array.isArray(window.ITEMS_CATALOG) ? window.ITEMS_CATALOG : [];
+    const q = String(query || "").trim().toLowerCase();
+
+    const seen = new Set();
+    const combined = [];
+    stacked.forEach((item) => {
+      const k = item.ItemName.toLowerCase().replace(/\s+/g, " ");
+      seen.add(k);
+      combined.push({
+        name: item.ItemName,
+        category: item.Category,
+        buyPrice: item.BuyPrice || "",
+        sellPrice: item.SellPrice || "",
+        proof: item.ProofURL || findCatalogIcon(item.ItemName),
+        meta: `ในคลัง • คงเหลือ ${item.remainingQty} • รับซื้อ ${item.BuyPrice > 0 ? formatMoney(item.BuyPrice) : "-"} / ขาย ${item.SellPrice > 0 ? formatMoney(item.SellPrice) : "-"}`
+      });
+    });
+    catalog.forEach((c) => {
+      const k = String(c.name || "").toLowerCase().replace(/\s+/g, " ");
+      if (!k || seen.has(k)) return;
+      seen.add(k);
+      combined.push({
+        name: c.name,
+        category: c.category || "วัตถุดิบ",
+        buyPrice: "",
+        sellPrice: "",
+        proof: c.icon || "",
+        meta: `ฐานข้อมูล 12 หาง • ${c.category || "วัตถุดิบ"}`
+      });
+    });
+
+    const matches = q ? combined.filter((i) => `${i.name} ${i.category}`.toLowerCase().includes(q)) : combined;
+    if (!matches.length) {
+      dd.innerHTML = `<div class="item-picker-empty">${q ? `ไม่พบ "${escapeHtml(q)}" — พิมพ์ต่อเพื่อสร้างไอเทมใหม่ได้เลย` : "ยังไม่มีรายการไอเทม"}</div>`;
+      dd.style.display = "block";
+      return;
+    }
+
+    dd.innerHTML = matches.slice(0, 30).map((item) => {
+      const thumb = item.proof ? toDisplayImageUrl(item.proof) : "assets/vault-reliquary.jpg";
+      return `
+        <div class="item-picker-option"
+          data-tx-pick-name="${escapeHtml(item.name)}"
+          data-tx-pick-cat="${escapeHtml(item.category)}"
+          data-tx-pick-buy="${item.buyPrice}"
+          data-tx-pick-sell="${item.sellPrice}"
+          data-tx-pick-proof="${escapeHtml(item.proof)}">
+          <img src="${escapeHtml(thumb)}" alt="" class="item-picker-thumb" loading="lazy" onerror="this.src='assets/vault-reliquary.jpg'" />
+          <div class="item-picker-info">
+            <div class="item-picker-name">${escapeHtml(item.name)}</div>
+            <div class="item-picker-meta">${escapeHtml(item.meta)}</div>
+          </div>
+        </div>
+      `;
+    }).join("");
+    dd.style.display = "block";
   }
 
   function closeTxModal() {
@@ -1550,6 +1689,31 @@
     const recorder = ($("txRecorderInput").value || CFG.treasurerName || "เหรัญญิกกิลด์").trim();
     const note = ($("txNoteInput").value || "").trim();
     const sendDiscord = $("txSendDiscord").checked;
+    const isBuyToVault = type === "รายจ่าย" && Boolean($("txBuyToVaultCheck")?.checked);
+
+    let buyToVault = null;
+    if (isBuyToVault) {
+      const bvName = String($("txBuyItemName")?.value || "").trim();
+      const bvQty = Math.abs(parseNumber($("txBuyItemQty")?.value));
+      const bvUnit = Math.abs(parseNumber($("txBuyUnitPrice")?.value));
+      const bvSell = Math.abs(parseNumber($("txBuySellPrice")?.value));
+      const bvCat = String($("txBuyItemCategory")?.value || "วัตถุดิบ").trim();
+
+      if (!bvName || !bvQty || bvQty <= 0) {
+        statusEl.className = "gxp-discord-status err";
+        statusEl.textContent = "กรุณากรอกชื่อไอเทมและจำนวนที่ซื้อเข้าคลังให้ครบ";
+        return;
+      }
+      const computedUnit = bvUnit > 0 ? bvUnit : (amount > 0 ? Math.round((amount / bvQty) * 100) / 100 : 0);
+      buyToVault = {
+        itemName: bvName,
+        quantity: bvQty,
+        category: bvCat,
+        buyPrice: computedUnit,
+        sellPrice: bvSell || 0,
+        proofUrl: txBuyItemExistingProofUrl || findCatalogIcon(bvName) || ""
+      };
+    }
 
     if (!amount || amount <= 0 || !member || !description) {
       statusEl.className = "gxp-discord-status err";
@@ -1563,7 +1727,7 @@
     btn.disabled = true;
     btn.textContent = "กำลังบันทึก...";
     statusEl.className = "gxp-discord-status";
-    statusEl.textContent = "กำลังบันทึกลง Google Sheets...";
+    statusEl.textContent = isBuyToVault ? "กำลังหักเงินและเพิ่มไอเทมเข้าคลัง..." : "กำลังบันทึกลง Google Sheets...";
 
     try {
       const payload = {
@@ -1576,7 +1740,8 @@
         recorder,
         note,
         sendDiscord,
-        proofBase64: txProofBase64
+        proofBase64: txProofBase64,
+        buyToVault
       };
 
       const res = await fetch(scriptUrl, {
@@ -1595,7 +1760,9 @@
       }
 
       statusEl.className = "gxp-discord-status ok";
-      statusEl.textContent = `บันทึก ${json.txId || "สำเร็จ"} เรียบร้อยแล้ว`;
+      statusEl.textContent = json.itemId
+        ? `บันทึก ${json.txId || "สำเร็จ"} + เพิ่ม ${json.itemId} เข้าคลังเรียบร้อยแล้ว`
+        : `บันทึก ${json.txId || "สำเร็จ"} เรียบร้อยแล้ว`;
 
       // รีเฟรชยอดบนหน้าเว็บทันที
       setTimeout(() => {
@@ -2902,8 +3069,36 @@
         // ปรับหมวดหมู่แนะนำตามประเภทที่เลือก
         const catMap = { "รายรับ": "ยอดยกมา", "บริจาค": "บริจาคทั่วไป", "ค่าบำรุง": "ค่าบำรุงรายเดือน", "รายจ่าย": "กิจกรรมกิลด์" };
         if (catMap[type]) $("txCategoryInput").value = catMap[type];
+        syncTxBuyToVaultUI();
       });
     });
+    if ($("txBuyToVaultCheck")) $("txBuyToVaultCheck").addEventListener("change", syncTxBuyToVaultUI);
+    if ($("txAmountInput")) $("txAmountInput").addEventListener("input", () => updateTxBuyCalc("total"));
+    if ($("txBuyItemQty")) $("txBuyItemQty").addEventListener("input", () => updateTxBuyCalc("qty"));
+    if ($("txBuyUnitPrice")) $("txBuyUnitPrice").addEventListener("input", () => updateTxBuyCalc("unit"));
+    const txBuyNameInput = $("txBuyItemName");
+    const txBuyPickerDd = $("txBuyItemPickerDropdown");
+    if (txBuyNameInput && txBuyPickerDd) {
+      txBuyNameInput.addEventListener("focus", () => renderTxBuyItemPicker(txBuyNameInput.value));
+      txBuyNameInput.addEventListener("input", () => {
+        renderTxBuyItemPicker(txBuyNameInput.value);
+        updateTxBuyCalc();
+      });
+      txBuyPickerDd.addEventListener("mousedown", (e) => {
+        const opt = e.target.closest(".item-picker-option");
+        if (!opt) return;
+        e.preventDefault();
+        txBuyNameInput.value = opt.dataset.txPickName || "";
+        if (opt.dataset.txPickCat && $("txBuyItemCategory")) $("txBuyItemCategory").value = opt.dataset.txPickCat;
+        if (opt.dataset.txPickBuy && $("txBuyUnitPrice")) $("txBuyUnitPrice").value = opt.dataset.txPickBuy;
+        if (opt.dataset.txPickSell && $("txBuySellPrice")) $("txBuySellPrice").value = opt.dataset.txPickSell;
+        txBuyItemExistingProofUrl = opt.dataset.txPickProof || "";
+        txBuyPickerDd.style.display = "none";
+        updateTxBuyCalc("unit");
+        if ($("txBuyItemQty")) $("txBuyItemQty").focus();
+      });
+      txBuyNameInput.addEventListener("blur", () => setTimeout(() => { txBuyPickerDd.style.display = "none"; }, 140));
+    }
     if ($("txProofFile")) {
       $("txProofFile").addEventListener("change", (e) => {
         if (e.target.files && e.target.files[0]) handleTxProofFile(e.target.files[0]);

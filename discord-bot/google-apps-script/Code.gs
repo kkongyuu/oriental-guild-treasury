@@ -686,9 +686,57 @@ function handleAddTransaction(data) {
   const rowValues = [txId, today, type, category, member, description, amount, proofUrl, recorder, note];
   sheet.appendRow(rowValues);
 
+  // ถ้าเป็นการซื้อไอเทมเติมเข้าคลัง -> เพิ่มสต็อกลงแท็บ Items พร้อมบันทึกราคาซื้อ (BuyPrice) อัตโนมัติ
+  let addedItemId = "";
+  let bvSummary = null;
+  if (data.buyToVault && data.buyToVault.itemName && parseNum(data.buyToVault.quantity) > 0) {
+    const itemSheet = ss.getSheetByName(CONFIG.SHEETS.ITEMS);
+    if (itemSheet) {
+      const bv = data.buyToVault;
+      const bvName = String(bv.itemName || "").trim();
+      const bvQty = Math.abs(parseNum(bv.quantity));
+      const bvCat = String(bv.category || "วัตถุดิบ").trim();
+      const bvUnitBuy = Math.abs(parseNum(bv.buyPrice)) || (bvQty > 0 ? Math.round((amount / bvQty) * 100) / 100 : 0);
+      const bvSell = Math.abs(parseNum(bv.sellPrice));
+      const bvProof = String(bv.proofUrl || proofUrl || "").trim();
+
+      addedItemId = generateNextId(itemSheet, "IT");
+      const sellerPart = member && member !== "-" ? ` • ซื้อจาก ${member}` : "";
+      const itemNote = `ซื้อเข้าคลัง (${txId}) • จ่าย ${formatNum(amount)} ${CONFIG.CURRENCY} (เฉลี่ย ${formatNum(bvUnitBuy)} ${CONFIG.CURRENCY}/ชิ้น)${sellerPart}`;
+
+      // Donor เว้นว่างไว้เพราะเป็นการรับซื้อด้วยเงินกองกลาง (ไม่ใช่การบริจาคฟรี)
+      itemSheet.appendRow([
+        addedItemId,
+        bvName,
+        bvCat,
+        bvQty,
+        recorder || "เหรัญญิกกิลด์",
+        "พร้อมใช้",
+        today,
+        bvProof,
+        itemNote,
+        bvUnitBuy || "",
+        bvSell || "",
+        ""
+      ]);
+
+      bvSummary = { itemId: addedItemId, itemName: bvName, quantity: bvQty, unitBuy: bvUnitBuy, proofUrl: bvProof };
+    }
+  }
+
   let discordSent = false;
   if (data.sendDiscord && isWebhookConfigured()) {
     const embed = buildTransactionEmbed(ss, rowValues);
+    if (bvSummary) {
+      embed.fields.push({
+        name: "เพิ่มเข้าคลังไอเทม",
+        value: `**${bvSummary.itemName} ×${formatNum(bvSummary.quantity)}** (ทุน ${formatNum(bvSummary.unitBuy)} ${CONFIG.CURRENCY}/ชิ้น • \`${bvSummary.itemId}\`)`,
+        inline: false
+      });
+      if (bvSummary.proofUrl && /^https?:\/\//i.test(bvSummary.proofUrl)) {
+        embed.thumbnail = { url: toDisplayImageUrl(bvSummary.proofUrl) };
+      }
+    }
     const payloadObj = {
       username: `${CONFIG.GUILD_NAME} Guild Treasury`,
       avatar_url: ASSETS.CREST,
@@ -714,7 +762,7 @@ function handleAddTransaction(data) {
     discordSent = true;
   }
 
-  return { ok: true, txId, proofUrl, discordSent };
+  return { ok: true, txId, itemId: addedItemId, proofUrl, discordSent };
 }
 
 function handleAddItemsBatch(data) {

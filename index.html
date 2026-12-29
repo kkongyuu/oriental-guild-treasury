@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=20261227-3" />
+  <link rel="stylesheet" href="styles.css?v=20261229-1" />
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 </head>
@@ -830,6 +830,45 @@
           </div>
           <input type="hidden" id="txTypeInput" value="รายรับ" />
 
+          <!-- ตัวเลือกซื้อไอเทมเข้าคลัง (แสดงเมื่อเลือก "รายจ่าย") -->
+          <div id="txBuyToVaultWrap" class="tx-buy-vault-box" style="display: none;">
+            <label class="tx-buy-vault-toggle">
+              <input type="checkbox" id="txBuyToVaultCheck" />
+              <span>🛒 ซื้อไอเทมเติมเข้าคลัง (หักเงินกองกลาง + บวกสินค้าเข้าคลัง + บันทึกราคาซื้ออัตโนมัติ)</span>
+            </label>
+
+            <div id="txBuyToVaultFields" class="tx-buy-vault-fields" style="display: none;">
+              <div class="tx-form-grid">
+                <label class="field-group item-picker-group">
+                  <span>ชื่อไอเทมที่ซื้อเข้าคลัง * (ค้นหาจากคลัง/ฐานข้อมูล 12 หาง)</span>
+                  <input type="text" id="txBuyItemName" class="input" placeholder="พิมพ์ค้นหาหรือชื่อไอเทม..." autocomplete="off" />
+                  <div id="txBuyItemPickerDropdown" class="item-picker-dropdown" style="display: none;"></div>
+                </label>
+
+                <label class="field-group">
+                  <span>จำนวนที่ซื้อ (ชิ้น) *</span>
+                  <input type="number" id="txBuyItemQty" class="input" placeholder="เช่น 5" min="1" step="1" />
+                </label>
+
+                <label class="field-group">
+                  <span>ราคาซื้อต่อชิ้น (GILL)</span>
+                  <input type="number" id="txBuyUnitPrice" class="input" placeholder="กรอกยอดรวมด้านล่างหรือใส่ราคาต่อชิ้น" min="0" step="any" />
+                </label>
+
+                <label class="field-group">
+                  <span>ราคาขายต่อชิ้น (GILL — ถ้ามี)</span>
+                  <input type="number" id="txBuySellPrice" class="input" placeholder="เว้นว่างหรือดึงจากราคาเดิม" min="0" step="any" />
+                </label>
+
+                <label class="field-group">
+                  <span>หมวดหมู่ไอเทม</span>
+                  <input type="text" id="txBuyItemCategory" class="input" list="itemCategoryDatalist" value="วัตถุดิบ" placeholder="เช่น วัตถุดิบ, ยา/บัฟ, แรร์/บอส" />
+                </label>
+              </div>
+              <div id="txBuyPreviewText" class="tx-buy-preview" style="display: none;"></div>
+            </div>
+          </div>
+
           <div class="tx-form-grid">
             <label class="field-group">
               <span>จำนวนเงิน (GILL) *</span>
@@ -849,6 +888,7 @@
                 <option value="บริจาคทั่วไป"></option>
                 <option value="แบ่งของบอส"></option>
                 <option value="ค่าบำรุงรายเดือน"></option>
+                <option value="รับซื้อไอเทมเข้าคลัง"></option>
                 <option value="กิจกรรมกิลด์"></option>
                 <option value="รางวัล GXP"></option>
                 <option value="อัปเกรดกิลด์"></option>
@@ -1118,10 +1158,10 @@
     </button>
   </aside>
 
-  <script src="config.js?v=20261227-3"></script>
-  <script src="items-catalog.js?v=20261227-3"></script>
-  <script src="app.js?v=20261227-3"></script>
-  <script src="ocr-gxp.js?v=20261227-3"></script>
+  <script src="config.js?v=20261229-1"></script>
+  <script src="items-catalog.js?v=20261229-1"></script>
+  <script src="app.js?v=20261229-1"></script>
+  <script src="ocr-gxp.js?v=20261229-1"></script>
   <script>
     if ("serviceWorker" in navigator) {
       window.addEventListener("load", () => {
