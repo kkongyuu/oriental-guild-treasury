@@ -549,12 +549,16 @@ function sendWebhook(payload) {
     avatar_url: ASSETS.CREST
   }, payload);
 
-  UrlFetchApp.fetch(CONFIG.DISCORD_WEBHOOK_URL, {
+  const res = UrlFetchApp.fetch(CONFIG.DISCORD_WEBHOOK_URL, {
     method: "post",
     contentType: "application/json",
     payload: JSON.stringify(body),
     muteHttpExceptions: true
   });
+  const code = res.getResponseCode();
+  if (code >= 300) {
+    throw new Error(`Discord HTTP ${code}: ${res.getContentText().slice(0, 200)}`);
+  }
 }
 
 // ============================================================================
@@ -728,6 +732,7 @@ function handleAddTransaction(data) {
   if (data.sendDiscord && isWebhookConfigured()) {
     const embed = buildTransactionEmbed(ss, rowValues);
     if (bvSummary) {
+      embed.title = `✦ รับซื้อไอเทมเข้าคลังกิลด์  |  ${txId || "NEW"}`;
       embed.fields.push({
         name: "เพิ่มเข้าคลังไอเทม",
         value: `**${bvSummary.itemName} ×${formatNum(bvSummary.quantity)}** (ทุน ${formatNum(bvSummary.unitBuy)} ${CONFIG.CURRENCY}/ชิ้น • \`${bvSummary.itemId}\`)`,
