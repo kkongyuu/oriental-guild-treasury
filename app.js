@@ -1759,16 +1759,24 @@
         throw new Error(json.error || `HTTP ${res.status}`);
       }
 
-      statusEl.className = "gxp-discord-status ok";
-      statusEl.textContent = json.itemId
-        ? `บันทึก ${json.txId || "สำเร็จ"} + เพิ่ม ${json.itemId} เข้าคลังเรียบร้อยแล้ว`
-        : `บันทึก ${json.txId || "สำเร็จ"} เรียบร้อยแล้ว`;
+      if (json.discordWarning) {
+        statusEl.className = "gxp-discord-status err";
+        statusEl.textContent = json.itemId
+          ? `บันทึก ${json.txId || "สำเร็จ"} + ${json.itemId} ลงชีตแล้ว แต่ Discord ติดจำกัดชั่วคราว (429) — ไม่ต้องกดซ้ำ`
+          : `บันทึก ${json.txId || "สำเร็จ"} ลงชีตแล้ว แต่ Discord ติดจำกัดชั่วคราว (429) — ไม่ต้องกดซ้ำ`;
+        setTimeout(() => { loadAllData(); }, 900);
+      } else {
+        statusEl.className = "gxp-discord-status ok";
+        statusEl.textContent = json.itemId
+          ? `บันทึก ${json.txId || "สำเร็จ"} + เพิ่ม ${json.itemId} เข้าคลังเรียบร้อยแล้ว`
+          : `บันทึก ${json.txId || "สำเร็จ"} เรียบร้อยแล้ว`;
 
-      // รีเฟรชยอดบนหน้าเว็บทันที
-      setTimeout(() => {
-        closeTxModal();
-        loadAllData();
-      }, 650);
+        // รีเฟรชยอดบนหน้าเว็บทันที
+        setTimeout(() => {
+          closeTxModal();
+          loadAllData();
+        }, 650);
+      }
     } catch (err) {
       console.error(err);
       statusEl.className = "gxp-discord-status err";

@@ -543,22 +543,43 @@ function toDisplayImageUrl(rawUrl) {
   return url;
 }
 
+function postToDiscordWebhook(fetchOptionsBuilder) {
+  const baseUrl = CONFIG.DISCORD_WEBHOOK_URL;
+  const candidates = [
+    baseUrl,
+    baseUrl.replace("https://discord.com/", "https://ptb.discord.com/"),
+    baseUrl.replace("https://discord.com/", "https://canary.discord.com/")
+  ].filter((u, idx, arr) => u && arr.indexOf(u) === idx);
+
+  let lastCode = 0;
+  let lastText = "";
+  for (let i = 0; i < candidates.length; i++) {
+    if (i > 0) Utilities.sleep(1200 * i);
+    const res = UrlFetchApp.fetch(candidates[i], fetchOptionsBuilder());
+    lastCode = res.getResponseCode();
+    lastText = res.getContentText();
+    if (lastCode < 300) return { ok: true, code: lastCode };
+    if (lastCode !== 429) break;
+  }
+  return { ok: false, code: lastCode, error: `Discord HTTP ${lastCode}: ${String(lastText || "").slice(0, 140)}` };
+}
+
 function sendWebhook(payload) {
   const body = Object.assign({
     username: `${CONFIG.GUILD_NAME} Guild Treasury`,
     avatar_url: ASSETS.CREST
   }, payload);
 
-  const res = UrlFetchApp.fetch(CONFIG.DISCORD_WEBHOOK_URL, {
+  const result = postToDiscordWebhook(() => ({
     method: "post",
     contentType: "application/json",
     payload: JSON.stringify(body),
     muteHttpExceptions: true
-  });
-  const code = res.getResponseCode();
-  if (code >= 300) {
-    throw new Error(`Discord HTTP ${code}: ${res.getContentText().slice(0, 200)}`);
+  }));
+  if (!result.ok) {
+    throw new Error(result.error);
   }
+  return result;
 }
 
 // ============================================================================
@@ -729,6 +750,7 @@ function handleAddTransaction(data) {
   }
 
   let discordSent = false;
+  let discordWarning = "";
   if (data.sendDiscord && isWebhookConfigured()) {
     const embed = buildTransactionEmbed(ss, rowValues);
     if (bvSummary) {
@@ -748,26 +770,28 @@ function handleAddTransaction(data) {
       embeds: [embed]
     };
 
-    if (proofBlob) {
-      embed.image = { url: `attachment://${proofBlob.getName()}` };
-      const hookRes = UrlFetchApp.fetch(CONFIG.DISCORD_WEBHOOK_URL, {
-        method: "post",
-        payload: {
-          payload_json: JSON.stringify(payloadObj),
-          "files[0]": proofBlob
-        },
-        muteHttpExceptions: true
-      });
-      if (hookRes.getResponseCode() >= 300) {
-        throw new Error(`Discord HTTP ${hookRes.getResponseCode()}`);
+    try {
+      if (proofBlob) {
+        embed.image = { url: `attachment://${proofBlob.getName()}` };
+        const hookRes = postToDiscordWebhook(() => ({
+          method: "post",
+          payload: {
+            payload_json: JSON.stringify(payloadObj),
+            "files[0]": proofBlob
+          },
+          muteHttpExceptions: true
+        }));
+        if (!hookRes.ok) throw new Error(hookRes.error);
+      } else {
+        sendWebhook(payloadObj);
       }
-    } else {
-      sendWebhook(payloadObj);
+      discordSent = true;
+    } catch (discordErr) {
+      discordWarning = String(discordErr && discordErr.message ? discordErr.message : discordErr);
     }
-    discordSent = true;
   }
 
-  return { ok: true, txId, itemId: addedItemId, proofUrl, discordSent };
+  return { ok: true, txId, itemId: addedItemId, proofUrl, discordSent, discordWarning };
 }
 
 function handleAddItemsBatch(data) {
