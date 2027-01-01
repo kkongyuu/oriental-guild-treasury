@@ -46,6 +46,8 @@
     dues: [],
     gxpRewards: [],
     gxpMembers: [],
+    lottoRounds: [],
+    lottoTickets: [],
     filteredTransactions: [],
     isLive: false,
     lastSync: null
@@ -61,6 +63,7 @@
   let itemBatchQueue = [];
   let priceDraftMap = new Map(); // key = ItemID -> { itemId, itemName, buyPrice, sellPrice, origBuy, origSell }
   let payoutDraftMap = new Map(); // key = roundKey|Rank|Member -> { roundDate, reportTitle, rank, member, status, origStatus }
+  let lottoSelectedNumber = "";
   let publicLogFilter = "all";
   let publicLogShowAll = false;
 
@@ -335,6 +338,48 @@
     return [...dedup.values()];
   }
 
+  function mapLottoRounds(rows) {
+    return rows
+      .filter((r) => String(r.RoundID || "").trim())
+      .map((r, idx) => ({
+        RoundID: String(r.RoundID || "").trim(),
+        Title: String(r.Title || "").trim() || `รอบ ${r.RoundID}`,
+        Digits: parseInt(r.Digits, 10) === 3 ? 3 : 2,
+        TicketPrice: Math.abs(parseNumber(r.TicketPrice)),
+        BaseJackpot: Math.abs(parseNumber(r.BaseJackpot)),
+        JackpotPct: parseNumber(r.JackpotPct),
+        AllowDuplicate: String(r.AllowDuplicate || "true").toLowerCase() !== "false",
+        Status: String(r.Status || "เปิดรับแทง").trim(),
+        WinningNumber: String(r.WinningNumber || "").trim().replace(/^'/, ""),
+        TotalSold: Math.abs(parseNumber(r.TotalSold)),
+        TotalPool: Math.abs(parseNumber(r.TotalPool)),
+        CreatedAt: String(r.CreatedAt || "").trim(),
+        DrawnAt: String(r.DrawnAt || "").trim(),
+        _origIndex: idx
+      }))
+      .reverse(); // รอบล่าสุดขึ้นก่อน
+  }
+
+  function mapLottoTickets(rows) {
+    return rows
+      .filter((r) => String(r.TicketID || "").trim())
+      .map((r, idx) => ({
+        TicketID: String(r.TicketID || "").trim(),
+        RoundID: String(r.RoundID || "").trim(),
+        DiscordUserID: String(r.DiscordUserID || "").trim(),
+        MemberName: String(r.MemberName || "-").trim(),
+        Number: String(r.Number || "").trim().replace(/^'/, ""),
+        Qty: Math.max(1, Math.round(parseNumber(r.Qty))),
+        TotalCost: Math.abs(parseNumber(r.TotalCost)),
+        Status: String(r.Status || "รอยืนยัน").trim(),
+        ConfirmedBy: String(r.ConfirmedBy || "").trim(),
+        CreatedAt: String(r.CreatedAt || "").trim(),
+        ConfirmedAt: String(r.ConfirmedAt || "").trim(),
+        _origIndex: idx
+      }))
+      .reverse();
+  }
+
   async function loadAllData() {
     const sheetId = String(CFG.googleSheetId || "").trim();
     const statusBadge = $("syncStatusBadge");
@@ -370,14 +415,20 @@
       let itemRows = [];
       let duesRows = [];
       let gxpRows = [];
+      let lottoRoundRows = [];
+      let lottoTicketRows = [];
       try { itemRows = await fetchSheetTab(sheetId, CFG.sheets?.items || "Items"); } catch (_) { itemRows = []; }
       try { duesRows = await fetchSheetTab(sheetId, CFG.sheets?.dues || "Dues"); } catch (_) { duesRows = []; }
       try { gxpRows = await fetchSheetTab(sheetId, CFG.sheets?.gxpRewards || "GXP_Rewards"); } catch (_) { gxpRows = []; }
+      try { lottoRoundRows = await fetchSheetTab(sheetId, "Lotto_Rounds"); } catch (_) { lottoRoundRows = []; }
+      try { lottoTicketRows = await fetchSheetTab(sheetId, "Lotto_Tickets"); } catch (_) { lottoTicketRows = []; }
 
       state.transactions = mapTransactionRows(txRows);
       state.items = mapItemRows(itemRows);
       state.dues = mapDuesRows(duesRows);
       state.gxpRewards = mapGxpRewardRows(gxpRows);
+      state.lottoRounds = mapLottoRounds(lottoRoundRows);
+      state.lottoTickets = mapLottoTickets(lottoTicketRows);
       state.gxpMembers = [...new Set(state.gxpRewards.map((r) => r.Member).filter((m) => m && m !== "-"))];
       state.isLive = true;
       state.lastSync = new Date();
@@ -431,6 +482,7 @@
     renderLeaderboard();
     renderDues();
     renderPayoutChecklist();
+    renderLottoDashboard();
   }
 
   function populateDynamicFilters() {
@@ -2851,6 +2903,217 @@
     }
   }
 
+  // ---------- Lotto Dashboard (Lotto_Rounds + Lotto_Tickets) ----------
+  function renderLottoDashboard() {
+    const roundSel = $("lottoRoundSelect");
+    const boardEl = $("lottoBoardGrid");
+    const tbody = $("lottoTicketsBody");
+    if (!roundSel || !boardEl || !tbody) return;
+
+    const rounds = state.lottoRounds || [];
+    const prevVal = roundSel.value;
+
+    if (!rounds.length) {
+      roundSel.innerHTML = `<option value="">ยังไม่มีรอบล็อตโต้</option>`;
+      $("lottoHeroTitle").textContent = "แดชบอร์ดล็อตโต้กิลด์ Oriental";
+      $("lottoHeroSub").textContent = "พิมพ์ /lotto open ใน Discord เพื่อเปิดรอบแรกได้เลย";
+      $("lottoWinningBanner").style.display = "none";
+      $("lottoKpiPool").textContent = formatMoney(0);
+      $("lottoKpiSold").textContent = "0 ใบ";
+      $("lottoKpiRevenue").textContent = formatMoney(0);
+      $("lottoKpiPlayers").textContent = "0 คน";
+      boardEl.innerHTML = `<div class="empty-state" style="grid-column: 1 / -1;">ยังไม่มีรอบล็อตโต้ในระบบ</div>`;
+      tbody.innerHTML = `<tr><td colspan="8" class="empty-state">ยังไม่มีรายการโพย</td></tr>`;
+      return;
+    }
+
+    roundSel.innerHTML = rounds.map((r) =>
+      `<option value="${escapeHtml(r.RoundID)}">${escapeHtml(`${r.RoundID} • ${r.Title} (${r.Status})`)}</option>`
+    ).join("");
+    roundSel.value = (prevVal && rounds.some((r) => r.RoundID === prevVal)) ? prevVal : rounds[0].RoundID;
+
+    const round = rounds.find((r) => r.RoundID === roundSel.value) || rounds[0];
+    const allTickets = (state.lottoTickets || []).filter((t) => t.RoundID === round.RoundID);
+    const activeTickets = allTickets.filter((t) => t.Status !== "ยกเลิก");
+
+    const confirmedTickets = activeTickets.filter((t) => t.Status === "ยืนยันแล้ว");
+    const pendingTickets = activeTickets.filter((t) => t.Status === "รอยืนยัน");
+    const confirmedQty = confirmedTickets.reduce((s, t) => s + t.Qty, 0);
+    const pendingQty = pendingTickets.reduce((s, t) => s + t.Qty, 0);
+    const confirmedRev = confirmedTickets.reduce((s, t) => s + t.TotalCost, 0);
+    const livePool = round.BaseJackpot + Math.round((confirmedRev * round.JackpotPct) / 100);
+    const uniquePlayers = new Set(activeTickets.map((t) => t.DiscordUserID || t.MemberName)).size;
+
+    $("lottoHeroTitle").textContent = `${round.Title} (${round.RoundID})`;
+    $("lottoHeroSub").textContent = `สถานะ: ${round.Status} • ${round.Digits} หลัก • ใบละ ${formatMoney(round.TicketPrice)} • ${round.AllowDuplicate ? "ซื้อซ้ำได้ (หารรางวัล)" : "ห้ามซ้ำ"}`;
+
+    const winBanner = $("lottoWinningBanner");
+    if (round.WinningNumber) {
+      winBanner.style.display = "inline-flex";
+      winBanner.textContent = `🎯 เลขที่ออก: ${round.WinningNumber} • ออกรางวัลเมื่อ ${round.DrawnAt || "-"}`;
+    } else {
+      winBanner.style.display = "none";
+    }
+
+    $("lottoKpiPool").textContent = formatMoney(livePool);
+    $("lottoKpiSold").textContent = `${confirmedQty} ใบ${pendingQty > 0 ? ` (+รอ ${pendingQty})` : ""}`;
+    $("lottoKpiRevenue").textContent = formatMoney(confirmedRev);
+    $("lottoKpiPlayers").textContent = `${uniquePlayers} คน (${round.Digits} หลัก)`;
+
+    const clearBtn = $("btnLottoClearNumberFilter");
+    if (clearBtn) {
+      clearBtn.style.display = lottoSelectedNumber ? "inline-flex" : "none";
+      clearBtn.textContent = `ล้างตัวกรองเลข ${lottoSelectedNumber}`;
+    }
+
+    // Group tickets by number
+    const byNum = new Map();
+    activeTickets.forEach((t) => {
+      const padded = String(t.Number || "").padStart(round.Digits, "0");
+      if (!byNum.has(padded)) byNum.set(padded, { confirmed: 0, pending: 0, buyers: [] });
+      const entry = byNum.get(padded);
+      if (t.Status === "ยืนยันแล้ว") entry.confirmed += t.Qty;
+      else entry.pending += t.Qty;
+      entry.buyers.push(`${t.MemberName} ×${t.Qty}`);
+    });
+
+    if (round.Digits === 2) {
+      const cells = [];
+      for (let i = 0; i < 100; i++) {
+        const num = String(i).padStart(2, "0");
+        const info = byNum.get(num);
+        const isWin = round.WinningNumber && num === round.WinningNumber.padStart(2, "0");
+        const cls = ["lotto-cell"];
+        if (isWin) cls.push("lotto-cell-winner");
+        else if (info && info.confirmed > 0) cls.push("lotto-cell-confirmed");
+        else if (info && info.pending > 0) cls.push("lotto-cell-pending");
+        if (lottoSelectedNumber === num) cls.push("lotto-cell-selected");
+
+        const totalQty = info ? (info.confirmed + info.pending) : 0;
+        const tip = info ? `เลข ${num}: ${info.buyers.join(", ")}` : `เลข ${num}: ว่าง`;
+        cells.push(`
+          <button type="button" class="${cls.join(" ")}" data-lotto-num="${num}" title="${escapeHtml(tip)}">
+            <span>${num}</span>
+            ${totalQty > 0 ? `<small>×${totalQty}</small>` : ""}
+          </button>
+        `);
+      }
+      boardEl.innerHTML = cells.join("");
+    } else {
+      const entries = [...byNum.entries()].sort((a, b) => a[0].localeCompare(b[0]));
+      if (!entries.length) {
+        boardEl.innerHTML = `<div class="empty-state" style="grid-column: 1 / -1;">ยังไม่มีคนจองเลข 3 ตัวในรอบนี้</div>`;
+      } else {
+        boardEl.innerHTML = entries.map(([num, info]) => {
+          const isWin = round.WinningNumber && num === round.WinningNumber.padStart(3, "0");
+          const cls = ["lotto-cell"];
+          if (isWin) cls.push("lotto-cell-winner");
+          else if (info.confirmed > 0) cls.push("lotto-cell-confirmed");
+          else cls.push("lotto-cell-pending");
+          if (lottoSelectedNumber === num) cls.push("lotto-cell-selected");
+          const totalQty = info.confirmed + info.pending;
+          return `
+            <button type="button" class="${cls.join(" ")}" data-lotto-num="${escapeHtml(num)}" title="${escapeHtml(info.buyers.join(", "))}">
+              <span>${escapeHtml(num)}</span>
+              <small>×${totalQty}</small>
+            </button>
+          `;
+        }).join("");
+      }
+    }
+
+    // Filter tickets table
+    const q = String($("lottoTicketSearch")?.value || "").trim().toLowerCase();
+    const stFilter = String($("lottoTicketStatusFilter")?.value || "");
+    const filtered = allTickets.filter((t) => {
+      const padded = String(t.Number || "").padStart(round.Digits, "0");
+      if (lottoSelectedNumber && padded !== lottoSelectedNumber) return false;
+      if (stFilter && t.Status !== stFilter) return false;
+      if (q) {
+        const hay = `${t.TicketID} ${padded} ${t.MemberName} ${t.ConfirmedBy}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+
+    if (!filtered.length) {
+      tbody.innerHTML = `<tr><td colspan="8" class="empty-state">ไม่พบโพยตามเงื่อนไขที่เลือก</td></tr>`;
+      return;
+    }
+
+    tbody.innerHTML = filtered.map((t) => {
+      const padded = String(t.Number || "").padStart(round.Digits, "0");
+      let badgeCls = "badge-borrowed";
+      if (t.Status === "ยืนยันแล้ว") badgeCls = "badge-ready";
+      else if (t.Status === "ยกเลิก") badgeCls = "badge-unpaid";
+
+      const actionsHtml = t.Status === "รอยืนยัน"
+        ? `<div class="payout-action-cell">
+             <button type="button" class="btn btn-sm btn-gold" data-lotto-act="lotto_confirm" data-lotto-tid="${escapeHtml(t.TicketID)}">ยืนยัน</button>
+             <button type="button" class="payout-dq-btn" data-lotto-act="lotto_cancel" data-lotto-tid="${escapeHtml(t.TicketID)}">ยกเลิก</button>
+           </div>`
+        : `<span style="color:var(--text-muted);font-size:12px;">-</span>`;
+
+      return `
+        <tr>
+          <td><code>${escapeHtml(t.TicketID)}</code></td>
+          <td class="text-center"><strong style="font-size:1rem;color:var(--gold-bright);">${escapeHtml(padded)}</strong></td>
+          <td style="font-weight:700;">${escapeHtml(t.MemberName)}</td>
+          <td class="text-center">${t.Qty} ใบ</td>
+          <td class="text-right amt-plus">${formatMoney(t.TotalCost)}</td>
+          <td class="text-center"><span class="badge ${badgeCls}">${escapeHtml(t.Status)}</span></td>
+          <td style="font-size:12px;color:var(--text-muted);">${escapeHtml(t.ConfirmedBy ? `${t.ConfirmedBy} (${t.ConfirmedAt || "-"})` : (t.CreatedAt || "-"))}</td>
+          <td class="text-center">${actionsHtml}</td>
+        </tr>
+      `;
+    }).join("");
+  }
+
+  async function handleWebLottoTicketAction(action, ticketId, btnEl) {
+    const statusEl = $("lottoActionStatus");
+    const scriptUrl = String(CFG.appsScriptUrl || "").trim();
+    if (!scriptUrl) return;
+
+    const actor = localStorage.getItem("oriental_recorder_name") || CFG.treasurerName || "เหรัญญิกกิลด์";
+    const orig = btnEl ? btnEl.textContent : "";
+    if (btnEl) { btnEl.disabled = true; btnEl.textContent = "..."; }
+    if (statusEl) {
+      statusEl.className = "gxp-discord-status";
+      statusEl.textContent = action === "lotto_confirm" ? `กำลังยืนยันโพย ${ticketId}...` : `กำลังยกเลิกโพย ${ticketId}...`;
+    }
+
+    try {
+      const res = await fetch(scriptUrl, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        redirect: "follow",
+        body: JSON.stringify({
+          action,
+          ticketId,
+          confirmedBy: actor,
+          cancelledBy: actor,
+          testMode: true
+        })
+      });
+      const text = await res.text();
+      let json;
+      try { json = JSON.parse(text); } catch (_) { json = { ok: res.ok }; }
+      if (!json.ok) throw new Error(json.error || `HTTP ${res.status}`);
+
+      if (statusEl) {
+        statusEl.className = "gxp-discord-status ok";
+        statusEl.textContent = action === "lotto_confirm" ? `ยืนยันโพย ${ticketId} เรียบร้อยแล้ว` : `ยกเลิกโพย ${ticketId} เรียบร้อยแล้ว`;
+      }
+      await loadAllData();
+    } catch (err) {
+      if (statusEl) {
+        statusEl.className = "gxp-discord-status err";
+        statusEl.textContent = `ทำรายการไม่สำเร็จ: ${err.message || err}`;
+      }
+      if (btnEl) { btnEl.disabled = false; btnEl.textContent = orig; }
+    }
+  }
+
   function bindEvents() {
     document.querySelectorAll(".nav-tab").forEach((btn) => {
       btn.addEventListener("click", () => switchTab(btn.dataset.tab));
@@ -3121,6 +3384,38 @@
     if ($("payoutStatusFilter")) $("payoutStatusFilter").addEventListener("change", renderPayoutChecklist);
     if ($("btnCopyUnpaidPayout")) $("btnCopyUnpaidPayout").addEventListener("click", copyUnpaidPayoutList);
     if ($("btnSavePayoutChecklist")) $("btnSavePayoutChecklist").addEventListener("click", savePayoutChecklist);
+
+    // Lotto Dashboard events
+    if ($("lottoRoundSelect")) {
+      $("lottoRoundSelect").addEventListener("change", () => {
+        lottoSelectedNumber = "";
+        renderLottoDashboard();
+      });
+    }
+    if ($("lottoTicketSearch")) $("lottoTicketSearch").addEventListener("input", renderLottoDashboard);
+    if ($("lottoTicketStatusFilter")) $("lottoTicketStatusFilter").addEventListener("change", renderLottoDashboard);
+    if ($("btnLottoClearNumberFilter")) {
+      $("btnLottoClearNumberFilter").addEventListener("click", () => {
+        lottoSelectedNumber = "";
+        renderLottoDashboard();
+      });
+    }
+    if ($("lottoBoardGrid")) {
+      $("lottoBoardGrid").addEventListener("click", (e) => {
+        const cell = e.target.closest("[data-lotto-num]");
+        if (!cell) return;
+        const num = cell.dataset.lottoNum;
+        lottoSelectedNumber = lottoSelectedNumber === num ? "" : num;
+        renderLottoDashboard();
+      });
+    }
+    if ($("lottoTicketsBody")) {
+      $("lottoTicketsBody").addEventListener("click", (e) => {
+        const btn = e.target.closest("[data-lotto-act]");
+        if (!btn) return;
+        handleWebLottoTicketAction(btn.dataset.lottoAct, btn.dataset.lottoTid, btn);
+      });
+    }
     if ($("payoutTableBody")) {
       $("payoutTableBody").addEventListener("click", (e) => {
         const dqBtn = e.target.closest("[data-payout-dq]");

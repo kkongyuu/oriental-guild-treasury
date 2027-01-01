@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=20261229-2" />
+  <link rel="stylesheet" href="styles.css?v=20270101-1" />
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 </head>
@@ -95,6 +95,7 @@
           <button class="nav-tab admin-only" data-tab="prices" role="tab" aria-selected="false">ตั้งราคาสินค้า</button>
           <button class="nav-tab admin-only" data-tab="members" role="tab" aria-selected="false">บริจาค & ค่าบำรุง</button>
           <button class="nav-tab admin-only" data-tab="payout" role="tab" aria-selected="false">เช็คลิสต์แจกเงิน</button>
+          <button class="nav-tab admin-only" data-tab="lotto" role="tab" aria-selected="false">ล็อตโต้กิลด์</button>
           <button class="nav-tab admin-only" data-tab="gxp" role="tab" aria-selected="false">คำนวณรางวัล GXP (OCR)</button>
         </div>
       </nav>
@@ -558,6 +559,99 @@
                 </tr>
               </thead>
               <tbody id="payoutTableBody"></tbody>
+            </table>
+          </div>
+        </article>
+      </section>
+
+      <!-- TAB 4.8: GUILD LOTTO DASHBOARD (ADMIN) -->
+      <section id="tab-lotto" class="tab-panel admin-only">
+        <div class="vault-spotlight lotto-hero-card">
+          <div class="vault-art-wrap vault-merchant-frame">
+            <img src="assets/rabbit-lotto.jpg" alt="Oriental Lotto" class="vault-art vault-merchant-img" />
+          </div>
+          <div class="vault-spotlight-body">
+            <div class="hero-kicker" style="margin-bottom: 4px;">
+              <span class="ornament-diamond">◆</span>
+              <span class="kicker-en">ORIENTAL GUILD LOTTO</span>
+            </div>
+            <h2 id="lottoHeroTitle">แดชบอร์ดล็อตโต้กิลด์ Oriental</h2>
+            <p id="lottoHeroSub">ติดตามแผงเลข ยอดแจ็คพอตสะสม และรายชื่อโพยทั้งหมดจากบอท /lotto แบบเรียลไทม์</p>
+            <div id="lottoWinningBanner" class="lotto-winning-banner" style="display: none;"></div>
+          </div>
+        </div>
+
+        <article class="card ornate-card">
+          <div class="card-header card-header-wrap">
+            <div>
+              <h2>สรุปรอบล็อตโต้ &amp; แผงเลข</h2>
+              <span class="card-hint">คลิกที่เลขบนแผงเพื่อกรองดูโพยของเลขนั้นได้ทันที</span>
+            </div>
+            <div class="gxp-export-actions">
+              <span id="lottoActionStatus" class="gxp-discord-status"></span>
+              <select id="lottoRoundSelect" class="select" style="min-width: 240px;"></select>
+            </div>
+          </div>
+
+          <div class="lotto-kpi-grid">
+            <div class="lotto-kpi-box">
+              <span class="kpi-label">เงินรางวัลสะสม (Jackpot)</span>
+              <strong id="lottoKpiPool" style="color: var(--gold-bright);">0 GILL</strong>
+            </div>
+            <div class="lotto-kpi-box">
+              <span class="kpi-label">ขายแล้วยืนยัน / รอยืนยัน</span>
+              <strong id="lottoKpiSold">0 ใบ</strong>
+            </div>
+            <div class="lotto-kpi-box">
+              <span class="kpi-label">ยอดเงินค่าโพยที่ยืนยัน</span>
+              <strong id="lottoKpiRevenue" class="amt-plus">0 GILL</strong>
+            </div>
+            <div class="lotto-kpi-box">
+              <span class="kpi-label">ผู้ร่วมลุ้น / กติกา</span>
+              <strong id="lottoKpiPlayers">0 คน</strong>
+            </div>
+          </div>
+
+          <div class="lotto-legend">
+            <span><i class="lotto-dot dot-free"></i> ว่าง</span>
+            <span><i class="lotto-dot dot-pending"></i> รอยืนยันรับเงิน</span>
+            <span><i class="lotto-dot dot-confirmed"></i> ยืนยันแล้ว</span>
+            <span><i class="lotto-dot dot-winner"></i> เลขที่ออก</span>
+            <button type="button" id="btnLottoClearNumberFilter" class="btn btn-sm btn-secondary" style="display: none; margin-left: auto;">ล้างตัวกรองเลข</button>
+          </div>
+
+          <div id="lottoBoardGrid" class="lotto-board-grid"></div>
+        </article>
+
+        <article class="card ornate-card" style="margin-top: 18px;">
+          <div class="card-header card-header-wrap">
+            <h2>รายการโพยทั้งหมดในรอบนี้</h2>
+            <div class="filters-bar" style="margin: 0;">
+              <input type="search" id="lottoTicketSearch" class="input" placeholder="ค้นหาเลข, ชื่อผู้ซื้อ, รหัสโพย..." />
+              <select id="lottoTicketStatusFilter" class="select">
+                <option value="">สถานะ: ทั้งหมด</option>
+                <option value="รอยืนยัน">รอยืนยัน</option>
+                <option value="ยืนยันแล้ว">ยืนยันแล้ว</option>
+                <option value="ยกเลิก">ยกเลิก</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="table-responsive">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>รหัสโพย</th>
+                  <th class="text-center">เลขที่ซื้อ</th>
+                  <th>ผู้ซื้อ</th>
+                  <th class="text-center">จำนวน</th>
+                  <th class="text-right">ยอดเงิน</th>
+                  <th class="text-center">สถานะ</th>
+                  <th>ยืนยันโดย / เวลา</th>
+                  <th class="text-center">จัดการ</th>
+                </tr>
+              </thead>
+              <tbody id="lottoTicketsBody"></tbody>
             </table>
           </div>
         </article>
@@ -1158,10 +1252,10 @@
     </button>
   </aside>
 
-  <script src="config.js?v=20261229-2"></script>
-  <script src="items-catalog.js?v=20261229-2"></script>
-  <script src="app.js?v=20261229-2"></script>
-  <script src="ocr-gxp.js?v=20261229-2"></script>
+  <script src="config.js?v=20270101-1"></script>
+  <script src="items-catalog.js?v=20270101-1"></script>
+  <script src="app.js?v=20270101-1"></script>
+  <script src="ocr-gxp.js?v=20270101-1"></script>
   <script>
     if ("serviceWorker" in navigator) {
       window.addEventListener("load", () => {
