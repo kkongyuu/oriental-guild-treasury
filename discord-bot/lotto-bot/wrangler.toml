@@ -6,3 +6,5 @@ compatibility_date = "2026-12-01"
 APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzORc3ArCZXNUvC4Z2hI7RNFWJVmlUZsZhrZeK9ZqVOCIEP83cPYo7q-y0JQWkAkCC5/exec"
 # เปิด "true" ตอนเทสในดิสสำรอง (ไม่บวกเงินปลอมเข้าบัญชีคลังจริง) — เปลี่ยนเป็น "false" เมื่อพร้อมลงดิสกิลด์จริง
 LOTTO_TEST_MODE = "true"
+# ล็อกสิทธิ์ปุ่ม "ยืนยันรับเงิน" เฉพาะ Discord User ID ของเหรัญญิก (คั่นด้วยจุลภาคถ้าเพิ่มคน)
+TREASURER_USER_IDS = "603452076642664448"

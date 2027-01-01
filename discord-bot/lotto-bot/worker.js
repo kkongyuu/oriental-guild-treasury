@@ -81,7 +81,17 @@ function getMemberInfo(interaction) {
   };
 }
 
+function isTreasurer(interaction, env) {
+  const { id } = getMemberInfo(interaction);
+  const strictList = String(env.TREASURER_USER_IDS || "603452076642664448")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+  return strictList.includes(id);
+}
+
 function isGuildAdmin(interaction, env) {
+  if (isTreasurer(interaction, env)) return true;
   const { id } = getMemberInfo(interaction);
   const allowList = String(env.ADMIN_USER_IDS || "")
     .split(",")
@@ -432,9 +442,9 @@ async function handleButtonClick(interaction, env) {
     }
 
     if (customId.startsWith("lotto_confirm:")) {
-      if (!admin) {
+      if (!isTreasurer(interaction, env)) {
         return sendFollowup(interaction, {
-          content: "❌ ปุ่มยืนยันรับเงินกดได้เฉพาะเหรัญญิก / หัวกิลด์เท่านั้นครับ",
+          content: "❌ ปุ่มยืนยันรับเงินล็อกไว้เฉพาะเหรัญญิกผู้รับผิดชอบเท่านั้นครับ",
           flags: FLAG_EPHEMERAL
         });
       }
