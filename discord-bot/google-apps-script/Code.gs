@@ -1629,24 +1629,27 @@ function handleLottoConfirm(data) {
     totals = recalcLottoRoundTotals(rounds, tickets, round);
   }
 
-  // บันทึกรายรับเข้าคลังกิลด์ (Transactions) อัตโนมัติ
+  // บันทึกรายรับเข้าคลังกิลด์ (Transactions) อัตโนมัติ (ข้ามถ้าเป็นโหมดทดสอบบนดิสสำรอง)
   let txId = "";
-  const txSheet = ss.getSheetByName(CONFIG.SHEETS.TRANSACTIONS);
-  if (txSheet && totalCost > 0) {
-    txId = generateNextId(txSheet, "TX");
-    const desc = `ซื้อล็อตโต้ เลข ${number} ×${qty} ใบ (${round ? round.title : roundId})`;
-    txSheet.appendRow([
-      txId,
-      today,
-      "รายรับ",
-      "ล็อตโต้กิลด์",
-      memberName,
-      desc,
-      totalCost,
-      "",
-      confirmedBy,
-      `อ้างอิงโพย ${ticketId} • รอบ ${roundId}`
-    ]);
+  const isTestMode = data.testMode === true;
+  if (!isTestMode) {
+    const txSheet = ss.getSheetByName(CONFIG.SHEETS.TRANSACTIONS);
+    if (txSheet && totalCost > 0) {
+      txId = generateNextId(txSheet, "TX");
+      const desc = `ซื้อล็อตโต้ เลข ${number} ×${qty} ใบ (${round ? round.title : roundId})`;
+      txSheet.appendRow([
+        txId,
+        today,
+        "รายรับ",
+        "ล็อตโต้กิลด์",
+        memberName,
+        desc,
+        totalCost,
+        "",
+        confirmedBy,
+        `อ้างอิงโพย ${ticketId} • รอบ ${roundId}`
+      ]);
+    }
   }
 
   return {
@@ -1783,8 +1786,8 @@ function handleLottoDraw(data) {
   rounds.getRange(round.rowNum, 8, 1, 2).setValues([["ออกรางวัลแล้ว", "'" + winningNumber]]);
   rounds.getRange(round.rowNum, 13).setValue(nowStr);
 
-  // โอนรายชื่อผู้ถูกรางวัลเข้าแท็บ GXP_Rewards เพื่อให้ขึ้นใน "เช็คลิสต์แจกเงิน" บนเว็บทันที
-  if (winners.length > 0) {
+  // โอนรายชื่อผู้ถูกรางวัลเข้าแท็บ GXP_Rewards เพื่อให้ขึ้นใน "เช็คลิสต์แจกเงิน" บนเว็บทันที (ข้ามถ้าเป็นโหมดทดสอบ)
+  if (winners.length > 0 && data.testMode !== true) {
     let rewardSheet = ss.getSheetByName(CONFIG.SHEETS.GXP_REWARDS);
     if (!rewardSheet) {
       rewardSheet = ss.insertSheet(CONFIG.SHEETS.GXP_REWARDS);

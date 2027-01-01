@@ -123,11 +123,14 @@ async function callAppsScript(env, payload) {
   const url = String(env.APPS_SCRIPT_URL || "").trim();
   if (!url) throw new Error("ยังไม่ได้ตั้งค่า APPS_SCRIPT_URL ใน Cloudflare Worker");
 
+  const isTestMode = String(env.LOTTO_TEST_MODE || "").toLowerCase() === "true";
+  const bodyObj = Object.assign({}, payload, { testMode: isTestMode });
+
   const res = await fetch(url, {
     method: "POST",
     headers: { "Content-Type": "text/plain;charset=utf-8" },
     redirect: "follow",
-    body: JSON.stringify(payload)
+    body: JSON.stringify(bodyObj)
   });
 
   const text = await res.text();
@@ -388,10 +391,11 @@ async function handleSlashCommand(interaction, env) {
         `\`\`\`fix\n🎯 เลขที่ออก:  ${res.winningNumber}\n💰 เงินรางวัลรวม:  ${formatNum(res.totalPool)} GILL\n\`\`\`**ผู้ถูกรางวัล (${winners.length} คน):**\n${winnerBlock}\n──────────────────────────`,
         winners.length > 0 ? 0x10b981 : 0xe11d48
       );
+      const isTestDraw = String(env.LOTTO_TEST_MODE || "").toLowerCase() === "true";
       embed.fields = [
         { name: "รอบล็อตโต้", value: `\`${res.round.roundId}\``, inline: true },
         { name: "ยอดขายที่ยืนยัน", value: `**${res.totalSold}** ใบ`, inline: true },
-        { name: "สถานะจ่ายรางวัล", value: winners.length > 0 ? "โอนเข้า `เช็คลิสต์แจกเงิน` แล้ว" : "ไม่มีผู้รับรางวัล", inline: true }
+        { name: "สถานะจ่ายรางวัล", value: winners.length > 0 ? (isTestDraw ? "🧪 โหมดทดสอบ (ยังไม่ลงเช็คลิสต์จริง)" : "โอนเข้า `เช็คลิสต์แจกเงิน` แล้ว") : "ไม่มีผู้รับรางวัล", inline: true }
       ];
 
       return editOriginalResponse(interaction, { content: mentionText, embeds: [embed] });
@@ -441,9 +445,10 @@ async function handleButtonClick(interaction, env) {
         confirmedBy: member.name
       });
       const t = res.ticket;
+      const isTest = String(env.LOTTO_TEST_MODE || "").toLowerCase() === "true";
       const embed = baseEmbed(
         `✦ ยืนยันรับเงินล็อตโต้แล้ว | ${t.ticketId}`,
-        `\`\`\`diff\n+ เลข ${t.number} ×${t.qty} ใบ (${formatNum(t.totalCost)} GILL)\n\`\`\`ผู้ซื้อ: <@${t.discordUserId}> (**${t.memberName}**)\nบันทึกเข้าคลังกิลด์เรียบร้อยแล้ว (\`${res.txId || "TX"}\`)`,
+        `\`\`\`diff\n+ เลข ${t.number} ×${t.qty} ใบ (${formatNum(t.totalCost)} GILL)\n\`\`\`ผู้ซื้อ: <@${t.discordUserId}> (**${t.memberName}**)\n${isTest ? "🧪 *โหมดทดสอบ: ยังไม่ได้บวกเงินเข้าบัญชีคลังกิลด์จริง*" : `บันทึกเข้าคลังกิลด์เรียบร้อยแล้ว (\`${res.txId || "TX"}\`)`}`,
         0x10b981
       );
       embed.fields = [
