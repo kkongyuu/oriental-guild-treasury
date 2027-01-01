@@ -2920,7 +2920,8 @@
       $("lottoWinningBanner").style.display = "none";
       $("lottoKpiPool").textContent = formatMoney(0);
       $("lottoKpiSold").textContent = "0 ใบ";
-      $("lottoKpiRevenue").textContent = formatMoney(0);
+      if ($("lottoKpiGuildShare")) $("lottoKpiGuildShare").textContent = formatMoney(0);
+      if ($("lottoKpiRevenueSub")) $("lottoKpiRevenueSub").textContent = "ยอดขายรวม 0 GILL";
       $("lottoKpiPlayers").textContent = "0 คน";
       boardEl.innerHTML = `<div class="empty-state" style="grid-column: 1 / -1;">ยังไม่มีรอบล็อตโต้ในระบบ</div>`;
       tbody.innerHTML = `<tr><td colspan="8" class="empty-state">ยังไม่มีรายการโพย</td></tr>`;
@@ -2941,7 +2942,10 @@
     const confirmedQty = confirmedTickets.reduce((s, t) => s + t.Qty, 0);
     const pendingQty = pendingTickets.reduce((s, t) => s + t.Qty, 0);
     const confirmedRev = confirmedTickets.reduce((s, t) => s + t.TotalCost, 0);
-    const livePool = round.BaseJackpot + Math.round((confirmedRev * round.JackpotPct) / 100);
+    const jackpotFromSales = Math.round((confirmedRev * round.JackpotPct) / 100);
+    const guildShare = Math.max(0, confirmedRev - jackpotFromSales);
+    const guildPct = Math.max(0, 100 - round.JackpotPct);
+    const livePool = round.BaseJackpot + jackpotFromSales;
     const uniquePlayers = new Set(activeTickets.map((t) => t.DiscordUserID || t.MemberName)).size;
 
     $("lottoHeroTitle").textContent = `${round.Title} (${round.RoundID})`;
@@ -2957,7 +2961,8 @@
 
     $("lottoKpiPool").textContent = formatMoney(livePool);
     $("lottoKpiSold").textContent = `${confirmedQty} ใบ${pendingQty > 0 ? ` (+รอ ${pendingQty})` : ""}`;
-    $("lottoKpiRevenue").textContent = formatMoney(confirmedRev);
+    if ($("lottoKpiGuildShare")) $("lottoKpiGuildShare").textContent = formatMoney(guildShare);
+    if ($("lottoKpiRevenueSub")) $("lottoKpiRevenueSub").textContent = `(${guildPct}% เข้ากิลด์ • ยอดขายรวม ${formatMoney(confirmedRev)})`;
     $("lottoKpiPlayers").textContent = `${uniquePlayers} คน (${round.Digits} หลัก)`;
 
     const clearBtn = $("btnLottoClearNumberFilter");

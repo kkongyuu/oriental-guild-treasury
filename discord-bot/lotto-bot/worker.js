@@ -221,18 +221,25 @@ function buildBoardEmbed(res) {
     boardBlock = top.length ? top.join("\n") : "ยังไม่มีคนจองเลขในรอบนี้";
   }
 
+  const confirmedCount = res.confirmedCount || 0;
+  const confirmedRev = confirmedCount * (round.ticketPrice || 0);
+  const guildPct = Math.max(0, 100 - (round.jackpotPct || 0));
+  const guildShare = Math.max(0, confirmedRev - Math.round((confirmedRev * (round.jackpotPct || 0)) / 100));
+
   const color = round.status === "เปิดรับแทง" ? 0xf5b942 : (round.status === "ปิดรับแทง" ? 0xf97316 : 0x10b981);
   const embed = baseEmbed(
     `✦ แผงล็อตโต้: ${round.title} (${round.roundId})`,
-    `\`\`\`fix\nเงินรางวัลสะสม (Jackpot): ${formatNum(round.totalPool)} GILL\n\`\`\`${boardBlock}`,
+    `\`\`\`fix\nเงินรางวัลสะสม (Jackpot): ${formatNum(round.totalPool)} GILL\nเงินเข้ากองกลางกิลด์ (${guildPct}%): ${formatNum(guildShare)} GILL\n\`\`\`${boardBlock}`,
     color
   );
 
   embed.fields = [
     { name: "สถานะรอบ", value: `\`${round.status}\`${round.winningNumber ? ` • ออก **${round.winningNumber}**` : ""}`, inline: true },
     { name: "ราคา / ใบ", value: `**${formatNum(round.ticketPrice)} GILL**`, inline: true },
-    { name: "ขายแล้ว / รอยืนยัน", value: `**${res.confirmedCount || 0}** ใบ / ⏳ ${res.pendingCount || 0} ใบ`, inline: true },
-    { name: "กติกา", value: `${round.digits} หลัก • ${round.allowDuplicate ? "ซื้อเลขซ้ำได้ (หารรางวัล)" : "ห้ามซ้ำ (1 เลข 1 คน)"}`, inline: false }
+    { name: "ขายแล้ว / รอยืนยัน", value: `**${confirmedCount}** ใบ / ⏳ ${res.pendingCount || 0} ใบ`, inline: true },
+    { name: "ยอดขายรวม", value: `**${formatNum(confirmedRev)} GILL**`, inline: true },
+    { name: "เงินเข้ากิลด์แล้ว", value: `**${formatNum(guildShare)} GILL** (${guildPct}%)`, inline: true },
+    { name: "กติกา", value: `${round.digits} หลัก • ${round.allowDuplicate ? "ซื้อซ้ำได้ (หารรางวัล)" : "ห้ามซ้ำ"}`, inline: true }
   ];
 
   const components = round.status === "เปิดรับแทง"
@@ -396,16 +403,23 @@ async function handleSlashCommand(interaction, env) {
         ).join("\n");
       }
 
+      const drawRev = (res.totalSold || 0) * ((res.round && res.round.ticketPrice) || 0);
+      const drawGuildPct = Math.max(0, 100 - ((res.round && res.round.jackpotPct) || 0));
+      const drawGuildShare = winners.length > 0
+        ? Math.max(0, drawRev - Math.round((drawRev * ((res.round && res.round.jackpotPct) || 0)) / 100))
+        : drawRev;
+
       const embed = baseEmbed(
         `✦ ประกาศผลรางวัลล็อตโต้ | ${res.round.title}`,
-        `\`\`\`fix\n🎯 เลขที่ออก:  ${res.winningNumber}\n💰 เงินรางวัลรวม:  ${formatNum(res.totalPool)} GILL\n\`\`\`**ผู้ถูกรางวัล (${winners.length} คน):**\n${winnerBlock}\n──────────────────────────`,
+        `\`\`\`fix\n🎯 เลขที่ออก:  ${res.winningNumber}\n💰 เงินรางวัลรวม:  ${formatNum(res.totalPool)} GILL\n🏛️ เงินเข้ากองกลางกิลด์:  ${formatNum(drawGuildShare)} GILL\n\`\`\`**ผู้ถูกรางวัล (${winners.length} คน):**\n${winnerBlock}\n──────────────────────────`,
         winners.length > 0 ? 0x10b981 : 0xe11d48
       );
       const isTestDraw = String(env.LOTTO_TEST_MODE || "").toLowerCase() === "true";
       embed.fields = [
         { name: "รอบล็อตโต้", value: `\`${res.round.roundId}\``, inline: true },
-        { name: "ยอดขายที่ยืนยัน", value: `**${res.totalSold}** ใบ`, inline: true },
-        { name: "สถานะจ่ายรางวัล", value: winners.length > 0 ? (isTestDraw ? "🧪 โหมดทดสอบ (ยังไม่ลงเช็คลิสต์จริง)" : "โอนเข้า `เช็คลิสต์แจกเงิน` แล้ว") : "ไม่มีผู้รับรางวัล", inline: true }
+        { name: "ยอดขายที่ยืนยัน", value: `**${res.totalSold}** ใบ (${formatNum(drawRev)} GILL)`, inline: true },
+        { name: "เงินเข้ากิลด์รอบนี้", value: `**${formatNum(drawGuildShare)} GILL**${winners.length === 0 ? " (ไม่มีคนถูก)" : ` (${drawGuildPct}%)`}`, inline: true },
+        { name: "สถานะจ่ายรางวัล", value: winners.length > 0 ? (isTestDraw ? "🧪 โหมดทดสอบ (ยังไม่ลงเช็คลิสต์จริง)" : "โอนเข้า `เช็คลิสต์แจกเงิน` แล้ว") : "ไม่มีผู้รับรางวัล", inline: false }
       ];
 
       return editOriginalResponse(interaction, { content: mentionText, embeds: [embed] });
@@ -461,10 +475,14 @@ async function handleButtonClick(interaction, env) {
         `\`\`\`diff\n+ เลข ${t.number} ×${t.qty} ใบ (${formatNum(t.totalCost)} GILL)\n\`\`\`ผู้ซื้อ: <@${t.discordUserId}> (**${t.memberName}**)\n${isTest ? "🧪 *โหมดทดสอบ: ยังไม่ได้บวกเงินเข้าบัญชีคลังกิลด์จริง*" : `บันทึกเข้าคลังกิลด์เรียบร้อยแล้ว (\`${res.txId || "TX"}\`)`}`,
         0x10b981
       );
+      const confRev = (res.totalSold || 0) * ((res.round && res.round.ticketPrice) || 0);
+      const confGuildPct = Math.max(0, 100 - ((res.round && res.round.jackpotPct) || 0));
+      const confGuildShare = Math.max(0, confRev - Math.round((confRev * ((res.round && res.round.jackpotPct) || 0)) / 100));
       embed.fields = [
         { name: "ยืนยันโดย", value: `**${member.name}**`, inline: true },
-        { name: "แจ็คพอตสะสมล่าสุด", value: `**${formatNum(res.totalPool)} GILL**`, inline: true },
-        { name: "ขายแล้วรวม", value: `**${res.totalSold}** ใบ`, inline: true }
+        { name: "แจ็คพอตสะสม", value: `**${formatNum(res.totalPool)} GILL**`, inline: true },
+        { name: "เงินเข้ากิลด์แล้ว", value: `**${formatNum(confGuildShare)} GILL** (${confGuildPct}%)`, inline: true },
+        { name: "ขายแล้วรวม", value: `**${res.totalSold}** ใบ (${formatNum(confRev)} GILL)`, inline: false }
       ];
       return editOriginalResponse(interaction, { embeds: [embed], components: [] });
     }

@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=20270101-1" />
+  <link rel="stylesheet" href="styles.css?v=20270101-2" />
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 </head>
@@ -603,8 +603,9 @@
               <strong id="lottoKpiSold">0 ใบ</strong>
             </div>
             <div class="lotto-kpi-box">
-              <span class="kpi-label">ยอดเงินค่าโพยที่ยืนยัน</span>
-              <strong id="lottoKpiRevenue" class="amt-plus">0 GILL</strong>
+              <span class="kpi-label">เงินเข้ากองกลางกิลด์</span>
+              <strong id="lottoKpiGuildShare" class="amt-plus">0 GILL</strong>
+              <span id="lottoKpiRevenueSub" style="font-size: 11px; color: var(--text-muted);">ยอดขายรวม 0 GILL</span>
             </div>
             <div class="lotto-kpi-box">
               <span class="kpi-label">ผู้ร่วมลุ้น / กติกา</span>
@@ -1252,10 +1253,10 @@
     </button>
   </aside>
 
-  <script src="config.js?v=20270101-1"></script>
-  <script src="items-catalog.js?v=20270101-1"></script>
-  <script src="app.js?v=20270101-1"></script>
-  <script src="ocr-gxp.js?v=20270101-1"></script>
+  <script src="config.js?v=20270101-2"></script>
+  <script src="items-catalog.js?v=20270101-2"></script>
+  <script src="app.js?v=20270101-2"></script>
+  <script src="ocr-gxp.js?v=20270101-2"></script>
   <script>
     if ("serviceWorker" in navigator) {
       window.addEventListener("load", () => {
