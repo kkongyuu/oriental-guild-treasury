@@ -16,7 +16,9 @@ const CONFIG = {
     TRANSACTIONS: "Transactions",
     ITEMS: "Items",
     DUES: "Dues",
-    GXP_REWARDS: "GXP_Rewards"
+    GXP_REWARDS: "GXP_Rewards",
+    LOTTO_ROUNDS: "Lotto_Rounds",
+    LOTTO_TICKETS: "Lotto_Tickets"
   }
 };
 
@@ -652,6 +654,13 @@ function doPost(e) {
 
     if (data.action === "update_gxp_payout_status") {
       const result = handleUpdateGxpPayoutStatus(data);
+      return ContentService
+        .createTextOutput(JSON.stringify(result))
+        .setMimeType(ContentService.MimeType.JSON);
+    }
+
+    if (String(data.action || "").indexOf("lotto_") === 0) {
+      const result = handleLottoAction(data);
       return ContentService
         .createTextOutput(JSON.stringify(result))
         .setMimeType(ContentService.MimeType.JSON);
@@ -1328,4 +1337,480 @@ function generateNextId(sheet, prefix) {
     if (m) maxNum = Math.max(maxNum, parseInt(m[1], 10));
   });
   return `${prefix}-${String(maxNum + 1).padStart(3, "0")}`;
+}
+
+// ============================================================================
+// 7. GUILD LOTTO SYSTEM (สำหรับ Discord Bot /lotto)
+// ============================================================================
+function handleLottoAction(data) {
+  const action = String(data.action || "");
+  if (action === "lotto_open") return handleLottoOpen(data);
+  if (action === "lotto_buy") return handleLottoBuy(data);
+  if (action === "lotto_confirm") return handleLottoConfirm(data);
+  if (action === "lotto_cancel") return handleLottoCancel(data);
+  if (action === "lotto_board") return handleLottoBoard(data);
+  if (action === "lotto_my") return handleLottoMy(data);
+  if (action === "lotto_close") return handleLottoClose(data);
+  if (action === "lotto_draw") return handleLottoDraw(data);
+  throw new Error(`Unknown lotto action: ${action}`);
+}
+
+function getOrCreateLottoSheets(ss) {
+  let rounds = ss.getSheetByName(CONFIG.SHEETS.LOTTO_ROUNDS);
+  if (!rounds) {
+    rounds = ss.insertSheet(CONFIG.SHEETS.LOTTO_ROUNDS);
+    rounds.appendRow(["RoundID", "Title", "Digits", "TicketPrice", "BaseJackpot", "JackpotPct", "AllowDuplicate", "Status", "WinningNumber", "TotalSold", "TotalPool", "CreatedAt", "DrawnAt"]);
+  }
+  let tickets = ss.getSheetByName(CONFIG.SHEETS.LOTTO_TICKETS);
+  if (!tickets) {
+    tickets = ss.insertSheet(CONFIG.SHEETS.LOTTO_TICKETS);
+    tickets.appendRow(["TicketID", "RoundID", "DiscordUserID", "MemberName", "Number", "Qty", "TotalCost", "Status", "ConfirmedBy", "CreatedAt", "ConfirmedAt"]);
+  }
+  return { rounds, tickets };
+}
+
+function rowToLottoRound(r, rowNum) {
+  const digits = parseInt(r[2], 10) === 3 ? 3 : 2;
+  return {
+    rowNum: rowNum,
+    roundId: String(r[0] || "").trim(),
+    title: String(r[1] || "").trim(),
+    digits: digits,
+    ticketPrice: Math.abs(parseNum(r[3])),
+    baseJackpot: Math.abs(parseNum(r[4])),
+    jackpotPct: parseNum(r[5]),
+    allowDuplicate: String(r[6]).toLowerCase() !== "false" && r[6] !== false,
+    status: String(r[7] || "เปิดรับแทง").trim(),
+    winningNumber: String(r[8] || "").trim(),
+    totalSold: Math.abs(parseNum(r[9])),
+    totalPool: Math.abs(parseNum(r[10])),
+    createdAt: String(r[11] || "").trim(),
+    drawnAt: String(r[12] || "").trim()
+  };
+}
+
+function getLatestLottoRound(roundsSheet, onlyActive) {
+  const lastRow = roundsSheet.getLastRow();
+  if (lastRow < 2) return null;
+  const rows = roundsSheet.getRange(2, 1, lastRow - 1, 13).getValues();
+  for (let i = rows.length - 1; i >= 0; i--) {
+    if (!rows[i][0]) continue;
+    const obj = rowToLottoRound(rows[i], i + 2);
+    if (!onlyActive || obj.status === "เปิดรับแทง" || obj.status === "ปิดรับแทง") {
+      return obj;
+    }
+  }
+  return null;
+}
+
+function getLottoTicketsForRound(ticketsSheet, roundId) {
+  const lastRow = ticketsSheet.getLastRow();
+  if (lastRow < 2) return [];
+  const rows = ticketsSheet.getRange(2, 1, lastRow - 1, 11).getValues();
+  const list = [];
+  for (let i = 0; i < rows.length; i++) {
+    const r = rows[i];
+    if (String(r[1] || "").trim() !== roundId) continue;
+    list.push({
+      rowNum: i + 2,
+      ticketId: String(r[0] || "").trim(),
+      roundId: roundId,
+      discordUserId: String(r[2] || "").trim(),
+      memberName: String(r[3] || "").trim(),
+      number: String(r[4] || "").trim(),
+      qty: Math.max(1, Math.round(parseNum(r[5]))),
+      totalCost: Math.abs(parseNum(r[6])),
+      status: String(r[7] || "รอยืนยัน").trim(),
+      confirmedBy: String(r[8] || "").trim(),
+      createdAt: String(r[9] || "").trim(),
+      confirmedAt: String(r[10] || "").trim()
+    });
+  }
+  return list;
+}
+
+function padLottoNumber(raw, digits) {
+  const clean = String(raw ?? "").replace(/\D/g, "");
+  if (!clean) return "";
+  if (clean.length > digits) return "";
+  return clean.padStart(digits, "0");
+}
+
+function recalcLottoRoundTotals(roundsSheet, ticketsSheet, round) {
+  const list = getLottoTicketsForRound(ticketsSheet, round.roundId);
+  let totalSold = 0;
+  let confirmedRevenue = 0;
+  list.forEach((t) => {
+    if (t.status === "ยืนยันแล้ว") {
+      totalSold += t.qty;
+      confirmedRevenue += t.totalCost;
+    }
+  });
+  const totalPool = round.baseJackpot + Math.round((confirmedRevenue * round.jackpotPct) / 100);
+  roundsSheet.getRange(round.rowNum, 10, 1, 2).setValues([[totalSold, totalPool]]);
+  round.totalSold = totalSold;
+  round.totalPool = totalPool;
+  return { totalSold, totalPool, confirmedRevenue, tickets: list };
+}
+
+function handleLottoOpen(data) {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const { rounds } = getOrCreateLottoSheets(ss);
+
+  const existing = getLatestLottoRound(rounds, true);
+  if (existing) {
+    throw new Error(`มีรอบ "${existing.title}" (${existing.roundId}) เปิดค้างอยู่ กรุณาออกรางวัลด้วย /lotto draw ก่อนเปิดรอบใหม่`);
+  }
+
+  const nowStr = Utilities.formatDate(new Date(), "Asia/Bangkok", "yyyy-MM-dd HH:mm:ss");
+  const roundId = generateNextId(rounds, "LT");
+  const title = String(data.title || `ล็อตโต้กิลด์ ${CONFIG.GUILD_NAME} รอบ ${roundId}`).trim();
+  const digits = parseInt(data.digits, 10) === 3 ? 3 : 2;
+  const ticketPrice = Math.max(1, Math.abs(parseNum(data.ticketPrice || 100000)));
+  const baseJackpot = Math.max(0, Math.abs(parseNum(data.baseJackpot || 0)));
+  const jackpotPct = data.jackpotPct !== undefined ? Math.min(100, Math.max(0, parseNum(data.jackpotPct))) : 70;
+  const allowDuplicate = data.allowDuplicate !== false;
+
+  rounds.appendRow([
+    roundId,
+    title,
+    digits,
+    ticketPrice,
+    baseJackpot,
+    jackpotPct,
+    allowDuplicate ? "true" : "false",
+    "เปิดรับแทง",
+    "",
+    0,
+    baseJackpot,
+    nowStr,
+    ""
+  ]);
+
+  return {
+    ok: true,
+    round: {
+      roundId,
+      title,
+      digits,
+      ticketPrice,
+      baseJackpot,
+      jackpotPct,
+      allowDuplicate,
+      status: "เปิดรับแทง",
+      totalSold: 0,
+      totalPool: baseJackpot
+    }
+  };
+}
+
+function handleLottoBuy(data) {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const { rounds, tickets } = getOrCreateLottoSheets(ss);
+  const round = getLatestLottoRound(rounds, true);
+  if (!round) throw new Error("ยังไม่มีรอบล็อตโต้ที่เปิดอยู่ในขณะนี้");
+  if (round.status !== "เปิดรับแทง") throw new Error(`รอบ "${round.title}" ปิดรับแทงแล้ว`);
+
+  const discordUserId = String(data.discordUserId || "").trim();
+  const memberName = String(data.memberName || "สมาชิก").trim();
+  const qty = Math.max(1, Math.min(50, Math.round(parseNum(data.qty || 1))));
+  const existingTickets = getLottoTicketsForRound(tickets, round.roundId).filter((t) => t.status !== "ยกเลิก");
+  const maxVal = round.digits === 3 ? 1000 : 100;
+
+  let chosen = String(data.number || "").trim().toLowerCase();
+  if (!chosen || chosen === "random" || chosen === "สุ่ม") {
+    const takenSet = {};
+    existingTickets.forEach((t) => { takenSet[t.number] = true; });
+    const pool = [];
+    for (let n = 0; n < maxVal; n++) {
+      const s = String(n).padStart(round.digits, "0");
+      if (round.allowDuplicate || !takenSet[s]) pool.push(s);
+    }
+    if (!pool.length) throw new Error("เลขในรอบนี้ถูกจองเต็มทุกเลขแล้ว!");
+    chosen = pool[Math.floor(Math.random() * pool.length)];
+  } else {
+    chosen = padLottoNumber(chosen, round.digits);
+    if (!chosen) throw new Error(`กรุณาระบุเลข ${round.digits} หลักให้ถูกต้อง (เช่น ${"0".repeat(round.digits)} ถึง ${"9".repeat(round.digits)})`);
+  }
+
+  if (!round.allowDuplicate) {
+    const dup = existingTickets.find((t) => t.number === chosen);
+    if (dup) {
+      throw new Error(`เลข **${chosen}** ถูกจองไปแล้วโดย **${dup.memberName}** (รอบนี้ไม่อนุญาตซื้อเลขซ้ำ)`);
+    }
+  }
+
+  const ticketId = generateNextId(tickets, "TK");
+  const totalCost = round.ticketPrice * qty;
+  const nowStr = Utilities.formatDate(new Date(), "Asia/Bangkok", "yyyy-MM-dd HH:mm:ss");
+
+  // เก็บเลขเป็นข้อความนำหน้าด้วย ' เพื่อไม่ให้ Google Sheets ตัดเลข 0 ด้านหน้า
+  tickets.appendRow([
+    ticketId,
+    round.roundId,
+    discordUserId,
+    memberName,
+    "'" + chosen,
+    qty,
+    totalCost,
+    "รอยืนยัน",
+    "",
+    nowStr,
+    ""
+  ]);
+
+  return {
+    ok: true,
+    round,
+    ticket: {
+      ticketId,
+      roundId: round.roundId,
+      discordUserId,
+      memberName,
+      number: chosen,
+      qty,
+      totalCost,
+      status: "รอยืนยัน"
+    }
+  };
+}
+
+function handleLottoConfirm(data) {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const { rounds, tickets } = getOrCreateLottoSheets(ss);
+  const ticketId = String(data.ticketId || "").trim();
+  const confirmedBy = String(data.confirmedBy || "เหรัญญิกกิลด์").trim();
+  if (!ticketId) throw new Error("ไม่พบรหัสโพย (TicketID)");
+
+  const lastRow = tickets.getLastRow();
+  if (lastRow < 2) throw new Error("ไม่พบข้อมูลโพย");
+  const rows = tickets.getRange(2, 1, lastRow - 1, 11).getValues();
+  let foundIdx = -1;
+  for (let i = 0; i < rows.length; i++) {
+    if (String(rows[i][0] || "").trim() === ticketId) {
+      foundIdx = i;
+      break;
+    }
+  }
+  if (foundIdx === -1) throw new Error(`ไม่พบโพย ${ticketId}`);
+
+  const r = rows[foundIdx];
+  const curStatus = String(r[7] || "").trim();
+  if (curStatus === "ยืนยันแล้ว") throw new Error(`โพย ${ticketId} ยืนยันรับเงินไปแล้ว`);
+  if (curStatus === "ยกเลิก") throw new Error(`โพย ${ticketId} ถูกยกเลิกไปแล้ว`);
+
+  const now = new Date();
+  const today = Utilities.formatDate(now, "Asia/Bangkok", "yyyy-MM-dd");
+  const nowStr = Utilities.formatDate(now, "Asia/Bangkok", "yyyy-MM-dd HH:mm:ss");
+  tickets.getRange(foundIdx + 2, 8, 1, 4).setValues([["ยืนยันแล้ว", confirmedBy, r[9], nowStr]]);
+
+  const roundId = String(r[1] || "").trim();
+  const discordUserId = String(r[2] || "").trim();
+  const memberName = String(r[3] || "").trim();
+  const number = String(r[4] || "").trim();
+  const qty = Math.max(1, Math.round(parseNum(r[5])));
+  const totalCost = Math.abs(parseNum(r[6]));
+
+  // หาข้อมูลรอบ + อัปเดตยอดรวม
+  const rLast = rounds.getLastRow();
+  let round = null;
+  if (rLast >= 2) {
+    const rRows = rounds.getRange(2, 1, rLast - 1, 13).getValues();
+    for (let i = rRows.length - 1; i >= 0; i--) {
+      if (String(rRows[i][0] || "").trim() === roundId) {
+        round = rowToLottoRound(rRows[i], i + 2);
+        break;
+      }
+    }
+  }
+
+  let totals = { totalSold: qty, totalPool: totalCost };
+  if (round) {
+    totals = recalcLottoRoundTotals(rounds, tickets, round);
+  }
+
+  // บันทึกรายรับเข้าคลังกิลด์ (Transactions) อัตโนมัติ
+  let txId = "";
+  const txSheet = ss.getSheetByName(CONFIG.SHEETS.TRANSACTIONS);
+  if (txSheet && totalCost > 0) {
+    txId = generateNextId(txSheet, "TX");
+    const desc = `ซื้อล็อตโต้ เลข ${number} ×${qty} ใบ (${round ? round.title : roundId})`;
+    txSheet.appendRow([
+      txId,
+      today,
+      "รายรับ",
+      "ล็อตโต้กิลด์",
+      memberName,
+      desc,
+      totalCost,
+      "",
+      confirmedBy,
+      `อ้างอิงโพย ${ticketId} • รอบ ${roundId}`
+    ]);
+  }
+
+  return {
+    ok: true,
+    txId,
+    round,
+    totalSold: totals.totalSold,
+    totalPool: totals.totalPool,
+    ticket: { ticketId, roundId, discordUserId, memberName, number, qty, totalCost, status: "ยืนยันแล้ว", confirmedBy }
+  };
+}
+
+function handleLottoCancel(data) {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const { tickets } = getOrCreateLottoSheets(ss);
+  const ticketId = String(data.ticketId || "").trim();
+  const cancelledBy = String(data.cancelledBy || "เหรัญญิกกิลด์").trim();
+  if (!ticketId) throw new Error("ไม่พบรหัสโพย (TicketID)");
+
+  const lastRow = tickets.getLastRow();
+  if (lastRow < 2) throw new Error("ไม่พบข้อมูลโพย");
+  const rows = tickets.getRange(2, 1, lastRow - 1, 11).getValues();
+  for (let i = 0; i < rows.length; i++) {
+    if (String(rows[i][0] || "").trim() === ticketId) {
+      const curStatus = String(rows[i][7] || "").trim();
+      if (curStatus === "ยืนยันแล้ว") throw new Error(`โพย ${ticketId} ยืนยันรับเงินไปแล้ว ไม่สามารถยกเลิกได้`);
+      if (curStatus === "ยกเลิก") throw new Error(`โพย ${ticketId} ถูกยกเลิกไปแล้ว`);
+      const nowStr = Utilities.formatDate(new Date(), "Asia/Bangkok", "yyyy-MM-dd HH:mm:ss");
+      tickets.getRange(i + 2, 8, 1, 4).setValues([["ยกเลิก", cancelledBy, rows[i][9], nowStr]]);
+      return {
+        ok: true,
+        ticket: {
+          ticketId,
+          memberName: String(rows[i][3] || "").trim(),
+          number: String(rows[i][4] || "").trim(),
+          qty: Math.max(1, Math.round(parseNum(rows[i][5]))),
+          status: "ยกเลิก"
+        }
+      };
+    }
+  }
+  throw new Error(`ไม่พบโพย ${ticketId}`);
+}
+
+function handleLottoBoard() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const { rounds, tickets } = getOrCreateLottoSheets(ss);
+  const round = getLatestLottoRound(rounds, false);
+  if (!round) return { ok: true, round: null, taken: [] };
+
+  const list = getLottoTicketsForRound(tickets, round.roundId).filter((t) => t.status !== "ยกเลิก");
+  const confirmedCount = list.filter((t) => t.status === "ยืนยันแล้ว").reduce((s, t) => s + t.qty, 0);
+  const pendingCount = list.filter((t) => t.status === "รอยืนยัน").reduce((s, t) => s + t.qty, 0);
+
+  return {
+    ok: true,
+    round,
+    confirmedCount,
+    pendingCount,
+    tickets: list.map((t) => ({
+      ticketId: t.ticketId,
+      memberName: t.memberName,
+      number: t.number,
+      qty: t.qty,
+      status: t.status
+    }))
+  };
+}
+
+function handleLottoMy(data) {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const { rounds, tickets } = getOrCreateLottoSheets(ss);
+  const round = getLatestLottoRound(rounds, false);
+  if (!round) return { ok: true, round: null, tickets: [] };
+
+  const userId = String(data.discordUserId || "").trim();
+  const list = getLottoTicketsForRound(tickets, round.roundId)
+    .filter((t) => t.discordUserId === userId && t.status !== "ยกเลิก");
+
+  return { ok: true, round, tickets: list };
+}
+
+function handleLottoClose() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const { rounds } = getOrCreateLottoSheets(ss);
+  const round = getLatestLottoRound(rounds, true);
+  if (!round) throw new Error("ไม่พบรอบล็อตโต้ที่เปิดอยู่");
+  rounds.getRange(round.rowNum, 8).setValue("ปิดรับแทง");
+  round.status = "ปิดรับแทง";
+  return { ok: true, round };
+}
+
+function handleLottoDraw(data) {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const { rounds, tickets } = getOrCreateLottoSheets(ss);
+  const round = getLatestLottoRound(rounds, true);
+  if (!round) throw new Error("ไม่พบรอบล็อตโต้ที่เปิดอยู่เพื่อออกรางวัล");
+
+  const totals = recalcLottoRoundTotals(rounds, tickets, round);
+  const maxVal = round.digits === 3 ? 1000 : 100;
+
+  let winningNumber = "";
+  if (data.winningNumber !== undefined && String(data.winningNumber).trim() !== "") {
+    winningNumber = padLottoNumber(data.winningNumber, round.digits);
+    if (!winningNumber) throw new Error(`เลขที่ออกต้องเป็นตัวเลข ${round.digits} หลัก`);
+  } else {
+    winningNumber = String(Math.floor(Math.random() * maxVal)).padStart(round.digits, "0");
+  }
+
+  const confirmed = totals.tickets.filter((t) => t.status === "ยืนยันแล้ว");
+  const winningTickets = confirmed.filter((t) => t.number === winningNumber);
+  const totalWinQty = winningTickets.reduce((s, t) => s + t.qty, 0);
+
+  // รวมยอดตามผู้โชคดีแต่ละคน (เผื่อซื้อหลายโพยเลขเดียวกัน)
+  const winnerMap = {};
+  winningTickets.forEach((t) => {
+    const k = t.discordUserId || t.memberName;
+    if (!winnerMap[k]) {
+      winnerMap[k] = { discordUserId: t.discordUserId, memberName: t.memberName, qty: 0, reward: 0 };
+    }
+    winnerMap[k].qty += t.qty;
+  });
+
+  const winners = Object.values(winnerMap).map((w) => {
+    w.reward = totalWinQty > 0 ? Math.round((totals.totalPool * w.qty) / totalWinQty) : 0;
+    return w;
+  });
+
+  const now = new Date();
+  const today = Utilities.formatDate(now, "Asia/Bangkok", "yyyy-MM-dd");
+  const nowStr = Utilities.formatDate(now, "Asia/Bangkok", "yyyy-MM-dd HH:mm:ss");
+
+  // อัปเดตสถานะรอบเป็น "ออกรางวัลแล้ว" + บันทึกเลขที่ออก (นำหน้า ' กันตัดเลข 0)
+  rounds.getRange(round.rowNum, 8, 1, 2).setValues([["ออกรางวัลแล้ว", "'" + winningNumber]]);
+  rounds.getRange(round.rowNum, 13).setValue(nowStr);
+
+  // โอนรายชื่อผู้ถูกรางวัลเข้าแท็บ GXP_Rewards เพื่อให้ขึ้นใน "เช็คลิสต์แจกเงิน" บนเว็บทันที
+  if (winners.length > 0) {
+    let rewardSheet = ss.getSheetByName(CONFIG.SHEETS.GXP_REWARDS);
+    if (!rewardSheet) {
+      rewardSheet = ss.insertSheet(CONFIG.SHEETS.GXP_REWARDS);
+      rewardSheet.appendRow(["RoundDate", "ReportTitle", "Rank", "Member", "GXP", "Reward", "Condition", "Status", "SavedAt"]);
+    }
+    const reportTitle = `ล็อตโต้ ${round.title} (เลขออก ${winningNumber})`;
+    const rowsToAdd = winners.map((w, idx) => [
+      today,
+      reportTitle,
+      idx + 1,
+      w.memberName,
+      w.qty,
+      w.reward,
+      `ถูกเลข ${winningNumber} (${w.qty} ใบ)`,
+      "รอจ่าย",
+      ""
+    ]);
+    rewardSheet.getRange(rewardSheet.getLastRow() + 1, 1, rowsToAdd.length, 9).setValues(rowsToAdd);
+  }
+
+  return {
+    ok: true,
+    round: Object.assign({}, round, { status: "ออกรางวัลแล้ว", winningNumber }),
+    winningNumber,
+    totalSold: totals.totalSold,
+    totalPool: totals.totalPool,
+    winners
+  };
 }

@@ -1,0 +1,6 @@
+name = "oriental-lotto-bot"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+
+[vars]
+APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzORc3ArCZXNUvC4Z2hI7RNFWJVmlUZsZhrZeK9ZqVOCIEP83cPYo7q-y0JQWkAkCC5/exec"
