@@ -11,7 +11,7 @@
 
 const ASSETS = {
   CREST: "https://kkongyuu.github.io/oriental-guild-treasury/assets/oriental-crest.jpg",
-  RABBIT_MERCHANT: "https://kkongyuu.github.io/oriental-guild-treasury/assets/rabbit-merchant-hd.jpg"
+  RABBIT_MERCHANT: "https://kkongyuu.github.io/oriental-guild-treasury/assets/rabbit-lotto.jpg"
 };
 
 const INTERACTION_TYPE = {
