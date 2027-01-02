@@ -303,9 +303,12 @@ async function handleSlashCommand(interaction, env) {
         allowDuplicate: opts.allow_duplicate !== undefined ? opts.allow_duplicate : true
       });
       const r = res.round;
+      const rolloverLine = res.rolloverAmount > 0
+        ? `\n🔥 ทบยอดแจ็คพอตจากรอบ ${res.rolloverFrom}: +${formatNum(res.rolloverAmount)} GILL`
+        : "";
       const embed = baseEmbed(
         `✦ เปิดรับแทงล็อตโต้กิลด์แล้ว! | ${r.roundId}`,
-        `\`\`\`fix\n${r.title}\nราคาใบละ ${formatNum(r.ticketPrice)} GILL • รางวัลตั้งต้น ${formatNum(r.baseJackpot)} GILL\n\`\`\`พิมพ์ \`/lotto buy\` เพื่อเลือกเลขเด็ด หรือกดปุ่มสุ่มเลขด้านล่างได้เลย!`,
+        `\`\`\`fix\n${r.title}\nราคาใบละ ${formatNum(r.ticketPrice)} GILL • รางวัลตั้งต้น ${formatNum(r.baseJackpot)} GILL${rolloverLine}\n\`\`\`พิมพ์ \`/lotto buy\` เพื่อเลือกเลขเด็ด หรือกดปุ่มสุ่มเลขด้านล่างได้เลย!`,
         0x10b981
       );
       embed.fields = [
@@ -395,7 +398,7 @@ async function handleSlashCommand(interaction, env) {
       ]);
 
       const winners = res.winners || [];
-      let winnerBlock = "😢 รอบนี้ยังไม่มีผู้ถูกรางวัล — เงินกองกลางสะสมต่อไป!";
+      let winnerBlock = `🔥 รอบนี้ไม่มีผู้ถูกรางวัล — ยอดแจ็คพอต **${formatNum(res.totalPool)} GILL** จะถูกทบอัตโนมัติไปรอบถัดไป!`;
       let mentionText = "";
       if (winners.length > 0) {
         mentionText = `🎉 ยินดีด้วยกับผู้โชคดี: ${winners.map((w) => (w.discordUserId ? `<@${w.discordUserId}>` : `**${w.memberName}**`)).join(" ")}`;
@@ -406,21 +409,19 @@ async function handleSlashCommand(interaction, env) {
 
       const drawRev = (res.totalSold || 0) * ((res.round && res.round.ticketPrice) || 0);
       const drawGuildPct = Math.max(0, 100 - ((res.round && res.round.jackpotPct) || 0));
-      const drawGuildShare = winners.length > 0
-        ? Math.max(0, drawRev - Math.round((drawRev * ((res.round && res.round.jackpotPct) || 0)) / 100))
-        : drawRev;
+      const drawGuildShare = Math.max(0, drawRev - Math.round((drawRev * ((res.round && res.round.jackpotPct) || 0)) / 100));
 
       const embed = baseEmbed(
         `✦ ประกาศผลรางวัลล็อตโต้ | ${res.round.title}`,
-        `\`\`\`fix\n🎯 เลขที่ออก:  ${res.winningNumber}\n💰 เงินรางวัลรวม:  ${formatNum(res.totalPool)} GILL\n🏛️ เงินเข้ากองกลางกิลด์:  ${formatNum(drawGuildShare)} GILL\n\`\`\`**ผู้ถูกรางวัล (${winners.length} คน):**\n${winnerBlock}\n──────────────────────────`,
+        `\`\`\`fix\n🎯 เลขที่ออก:  ${res.winningNumber}\n💰 เงินรางวัลรวม:  ${formatNum(res.totalPool)} GILL${winners.length === 0 ? " (ทบไปรอบหน้า!)" : ""}\n🏛️ ส่วนแบ่งเข้ากองกลางกิลด์ (${drawGuildPct}%):  ${formatNum(drawGuildShare)} GILL\n\`\`\`**ผู้ถูกรางวัล (${winners.length} คน):**\n${winnerBlock}\n──────────────────────────`,
         winners.length > 0 ? 0x10b981 : 0xe11d48
       );
       const isTestDraw = String(env.LOTTO_TEST_MODE || "").toLowerCase() === "true";
       embed.fields = [
         { name: "รอบล็อตโต้", value: `\`${res.round.roundId}\``, inline: true },
         { name: "ยอดขายที่ยืนยัน", value: `**${res.totalSold}** ใบ (${formatNum(drawRev)} GILL)`, inline: true },
-        { name: "เงินเข้ากิลด์รอบนี้", value: `**${formatNum(drawGuildShare)} GILL**${winners.length === 0 ? " (ไม่มีคนถูก)" : ` (${drawGuildPct}%)`}`, inline: true },
-        { name: "สถานะจ่ายรางวัล", value: winners.length > 0 ? (isTestDraw ? "🧪 โหมดทดสอบ (ยังไม่ลงเช็คลิสต์จริง)" : "โอนเข้า `เช็คลิสต์แจกเงิน` แล้ว") : "ไม่มีผู้รับรางวัล", inline: false }
+        { name: "เงินเข้ากิลด์รอบนี้", value: `**${formatNum(drawGuildShare)} GILL** (${drawGuildPct}%)`, inline: true },
+        { name: "สถานะแจ็คพอต", value: winners.length > 0 ? (isTestDraw ? "🧪 โหมดทดสอบ (ยังไม่ลงเช็คลิสต์จริง)" : "โอนเข้า `เช็คลิสต์แจกเงิน` แล้ว") : `🔥 ทบยอด **${formatNum(res.totalPool)} GILL** ไปรอบถัดไปอัตโนมัติ`, inline: false }
       ];
 
       return editOriginalResponse(interaction, { content: mentionText, embeds: [embed] });

@@ -1464,11 +1464,28 @@ function recalcLottoRoundTotals(roundsSheet, ticketsSheet, round) {
 
 function handleLottoOpen(data) {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
-  const { rounds } = getOrCreateLottoSheets(ss);
+  const { rounds, tickets } = getOrCreateLottoSheets(ss);
 
   const existing = getLatestLottoRound(rounds, true);
   if (existing) {
     throw new Error(`มีรอบ "${existing.title}" (${existing.roundId}) เปิดค้างอยู่ กรุณาออกรางวัลด้วย /lotto draw ก่อนเปิดรอบใหม่`);
+  }
+
+  // ตรวจสอบรอบล่าสุดที่ออกรางวัลแล้ว — ถ้าไม่มีผู้ถูกรางวัล ให้ทบยอดแจ็คพอต (totalPool) อัตโนมัติ!
+  let rolloverAmount = 0;
+  let rolloverFrom = "";
+  const prevRound = getLatestLottoRound(rounds, false);
+  if (prevRound && prevRound.status === "ออกรางวัลแล้ว" && prevRound.totalPool > 0) {
+    const prevTickets = getLottoTicketsForRound(tickets, prevRound.roundId);
+    const prevWinNum = String(prevRound.winningNumber || "").replace(/^'/, "").padStart(prevRound.digits, "0");
+    const hasWinner = prevTickets.some((t) =>
+      t.status === "ยืนยันแล้ว" &&
+      String(t.number || "").replace(/^'/, "").padStart(prevRound.digits, "0") === prevWinNum
+    );
+    if (!hasWinner) {
+      rolloverAmount = prevRound.totalPool;
+      rolloverFrom = prevRound.roundId;
+    }
   }
 
   const nowStr = Utilities.formatDate(new Date(), "Asia/Bangkok", "yyyy-MM-dd HH:mm:ss");
@@ -1476,7 +1493,8 @@ function handleLottoOpen(data) {
   const title = String(data.title || `ล็อตโต้กิลด์ ${CONFIG.GUILD_NAME} รอบ ${roundId}`).trim();
   const digits = parseInt(data.digits, 10) === 3 ? 3 : 2;
   const ticketPrice = Math.max(1, Math.abs(parseNum(data.ticketPrice || 100000)));
-  const baseJackpot = Math.max(0, Math.abs(parseNum(data.baseJackpot || 0)));
+  const manualBaseJackpot = Math.max(0, Math.abs(parseNum(data.baseJackpot || 0)));
+  const baseJackpot = manualBaseJackpot + rolloverAmount;
   const jackpotPct = data.jackpotPct !== undefined ? Math.min(100, Math.max(0, parseNum(data.jackpotPct))) : 70;
   const allowDuplicate = data.allowDuplicate !== false;
 
@@ -1498,6 +1516,8 @@ function handleLottoOpen(data) {
 
   return {
     ok: true,
+    rolloverAmount,
+    rolloverFrom,
     round: {
       roundId,
       title,
