@@ -1513,103 +1513,193 @@ function handleLottoBuy(data) {
 
   const discordUserId = String(data.discordUserId || "").trim();
   const memberName = String(data.memberName || "สมาชิก").trim();
-  const qty = Math.max(1, Math.min(50, Math.round(parseNum(data.qty || 1))));
+  const qty = Math.max(1, Math.min(20, Math.round(parseNum(data.qty || 1))));
   const existingTickets = getLottoTicketsForRound(tickets, round.roundId).filter((t) => t.status !== "ยกเลิก");
   const maxVal = round.digits === 3 ? 1000 : 100;
 
-  let chosen = String(data.number || "").trim().toLowerCase();
-  if (!chosen || chosen === "random" || chosen === "สุ่ม") {
-    const takenSet = {};
-    existingTickets.forEach((t) => { takenSet[t.number] = true; });
+  // เลขที่ผู้ซื้อคนนี้ถืออยู่แล้วในรอบนี้ (ห้าม 1 คนซื้อเลขซ้ำตัวเองเด็ดขาด)
+  const myTakenSet = {};
+  const allTakenSet = {};
+  existingTickets.forEach((t) => {
+    const num = String(t.number || "").padStart(round.digits, "0");
+    allTakenSet[num] = t.memberName;
+    if (discordUserId && t.discordUserId === discordUserId) {
+      myTakenSet[num] = true;
+    } else if (!discordUserId && t.memberName === memberName) {
+      myTakenSet[num] = true;
+    }
+  });
+
+  const rawNum = String(data.number || "").trim().toLowerCase();
+  const isRandom = !rawNum || rawNum === "random" || rawNum === "สุ่ม";
+  const chosenNumbers = [];
+
+  if (isRandom) {
     const pool = [];
     for (let n = 0; n < maxVal; n++) {
       const s = String(n).padStart(round.digits, "0");
-      if (round.allowDuplicate || !takenSet[s]) pool.push(s);
+      if (myTakenSet[s]) continue;
+      if (!round.allowDuplicate && allTakenSet[s]) continue;
+      pool.push(s);
     }
-    if (!pool.length) throw new Error("เลขในรอบนี้ถูกจองเต็มทุกเลขแล้ว!");
-    chosen = pool[Math.floor(Math.random() * pool.length)];
+    if (pool.length < qty) {
+      throw new Error(
+        pool.length === 0
+          ? "ไม่มีเลขว่างที่ยังไม่ซ้ำกับเลขของคุณเหลืออยู่ในรอบนี้แล้วครับ"
+          : `เหลือเลขที่ไม่ซ้ำกับของคุณแค่ ${pool.length} เลขครับ (คุณขอสุ่ม ${qty} ใบ)`
+      );
+    }
+    // Fisher-Yates shuffle เพื่อสุ่มเลขไม่ซ้ำกันตามจำนวนใบ
+    for (let i = pool.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      const tmp = pool[i];
+      pool[i] = pool[j];
+      pool[j] = tmp;
+    }
+    for (let k = 0; k < qty; k++) {
+      chosenNumbers.push(pool[k]);
+    }
+    chosenNumbers.sort();
   } else {
-    chosen = padLottoNumber(chosen, round.digits);
-    if (!chosen) throw new Error(`กรุณาระบุเลข ${round.digits} หลักให้ถูกต้อง (เช่น ${"0".repeat(round.digits)} ถึง ${"9".repeat(round.digits)})`);
-  }
-
-  if (!round.allowDuplicate) {
-    const dup = existingTickets.find((t) => t.number === chosen);
-    if (dup) {
-      throw new Error(`เลข **${chosen}** ถูกจองไปแล้วโดย **${dup.memberName}** (รอบนี้ไม่อนุญาตซื้อเลขซ้ำ)`);
+    if (qty > 1) {
+      throw new Error("1 คนไม่สามารถซื้อเลขเดิมซ้ำตัวเองได้ครับ (ระบุเลขเองซื้อได้เลขละ 1 ใบ — ถ้าอยากสุ่มหลายเลขไม่ซ้ำ ให้เว้นช่อง number ว่างแล้วใส่ qty แทน)");
     }
+    const chosen = padLottoNumber(rawNum, round.digits);
+    if (!chosen) throw new Error(`กรุณาระบุเลข ${round.digits} หลักให้ถูกต้อง (เช่น ${"0".repeat(round.digits)} ถึง ${"9".repeat(round.digits)})`);
+
+    if (myTakenSet[chosen]) {
+      throw new Error(`คุณจองเลข **${chosen}** ในรอบนี้ไปแล้วครับ (1 คนไม่สามารถซื้อเลขซ้ำตัวเองได้)`);
+    }
+    if (!round.allowDuplicate && allTakenSet[chosen]) {
+      throw new Error(`เลข **${chosen}** ถูกจองไปแล้วโดย **${allTakenSet[chosen]}** (รอบนี้ไม่อนุญาตซื้อเลขซ้ำ)`);
+    }
+    chosenNumbers.push(chosen);
   }
 
-  const ticketId = generateNextId(tickets, "TK");
-  const totalCost = round.ticketPrice * qty;
   const nowStr = Utilities.formatDate(new Date(), "Asia/Bangkok", "yyyy-MM-dd HH:mm:ss");
+  const lastRow = tickets.getLastRow();
+  let maxIdNum = 0;
+  if (lastRow >= 2) {
+    const ids = tickets.getRange(2, 1, lastRow - 1, 1).getValues().flat();
+    ids.forEach((id) => {
+      const m = String(id).match(/(\d+)$/);
+      if (m) maxIdNum = Math.max(maxIdNum, parseInt(m[1], 10));
+    });
+  }
 
-  // เก็บเลขเป็นข้อความนำหน้าด้วย ' เพื่อไม่ให้ Google Sheets ตัดเลข 0 ด้านหน้า
-  tickets.appendRow([
-    ticketId,
-    round.roundId,
-    discordUserId,
-    memberName,
-    "'" + chosen,
-    qty,
-    totalCost,
-    "รอยืนยัน",
-    "",
-    nowStr,
-    ""
-  ]);
+  const createdIds = [];
+  const rowsToAppend = chosenNumbers.map((num, idx) => {
+    const tid = `TK-${String(maxIdNum + 1 + idx).padStart(3, "0")}`;
+    createdIds.push(tid);
+    return [
+      tid,
+      round.roundId,
+      discordUserId,
+      memberName,
+      "'" + num,
+      1,
+      round.ticketPrice,
+      "รอยืนยัน",
+      "",
+      nowStr,
+      ""
+    ];
+  });
+
+  tickets.getRange(tickets.getLastRow() + 1, 1, rowsToAppend.length, 11).setValues(rowsToAppend);
+
+  const ticketRef = createdIds.length > 1
+    ? `${createdIds[0]}~${createdIds[createdIds.length - 1]}`
+    : createdIds[0];
+  const totalCost = round.ticketPrice * chosenNumbers.length;
 
   return {
     ok: true,
     round,
     ticket: {
-      ticketId,
+      ticketId: ticketRef,
+      ticketIds: createdIds,
       roundId: round.roundId,
       discordUserId,
       memberName,
-      number: chosen,
-      qty,
+      number: chosenNumbers.join(", "),
+      numbers: chosenNumbers,
+      qty: chosenNumbers.length,
       totalCost,
       status: "รอยืนยัน"
     }
   };
 }
 
+function expandTicketIdRef(ref) {
+  const s = String(ref || "").trim();
+  if (!s) return [];
+  if (s.indexOf("~") !== -1) {
+    const parts = s.split("~");
+    const m1 = String(parts[0]).match(/^([A-Za-z-]+)(\d+)$/);
+    const m2 = String(parts[1]).match(/^([A-Za-z-]+)(\d+)$/);
+    if (m1 && m2 && m1[1] === m2[1]) {
+      const start = parseInt(m1[2], 10);
+      const end = parseInt(m2[2], 10);
+      const padLen = Math.max(m1[2].length, 3);
+      const out = [];
+      for (let n = start; n <= end && out.length < 50; n++) {
+        out.push(`${m1[1]}${String(n).padStart(padLen, "0")}`);
+      }
+      return out;
+    }
+  }
+  return s.split(",").map((x) => x.trim()).filter(Boolean);
+}
+
 function handleLottoConfirm(data) {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const { rounds, tickets } = getOrCreateLottoSheets(ss);
-  const ticketId = String(data.ticketId || "").trim();
+  const ticketRef = String(data.ticketId || "").trim();
+  const targetIds = expandTicketIdRef(ticketRef);
   const confirmedBy = String(data.confirmedBy || "เหรัญญิกกิลด์").trim();
-  if (!ticketId) throw new Error("ไม่พบรหัสโพย (TicketID)");
+  if (!targetIds.length) throw new Error("ไม่พบรหัสโพย (TicketID)");
 
   const lastRow = tickets.getLastRow();
   if (lastRow < 2) throw new Error("ไม่พบข้อมูลโพย");
   const rows = tickets.getRange(2, 1, lastRow - 1, 11).getValues();
-  let foundIdx = -1;
-  for (let i = 0; i < rows.length; i++) {
-    if (String(rows[i][0] || "").trim() === ticketId) {
-      foundIdx = i;
-      break;
-    }
-  }
-  if (foundIdx === -1) throw new Error(`ไม่พบโพย ${ticketId}`);
 
-  const r = rows[foundIdx];
-  const curStatus = String(r[7] || "").trim();
-  if (curStatus === "ยืนยันแล้ว") throw new Error(`โพย ${ticketId} ยืนยันรับเงินไปแล้ว`);
-  if (curStatus === "ยกเลิก") throw new Error(`โพย ${ticketId} ถูกยกเลิกไปแล้ว`);
+  const targetSet = {};
+  targetIds.forEach((id) => { targetSet[id] = true; });
+
+  const matched = [];
+  for (let i = 0; i < rows.length; i++) {
+    const tid = String(rows[i][0] || "").trim();
+    if (targetSet[tid]) matched.push({ idx: i, row: rows[i] });
+  }
+  if (!matched.length) throw new Error(`ไม่พบโพย ${ticketRef}`);
+
+  const pending = matched.filter((m) => String(m.row[7] || "").trim() === "รอยืนยัน");
+  if (!pending.length) {
+    const firstSt = String(matched[0].row[7] || "").trim();
+    if (firstSt === "ยืนยันแล้ว") throw new Error(`โพย ${ticketRef} ยืนยันรับเงินไปแล้ว`);
+    throw new Error(`โพย ${ticketRef} ถูกยกเลิกไปแล้ว`);
+  }
 
   const now = new Date();
   const today = Utilities.formatDate(now, "Asia/Bangkok", "yyyy-MM-dd");
   const nowStr = Utilities.formatDate(now, "Asia/Bangkok", "yyyy-MM-dd HH:mm:ss");
-  tickets.getRange(foundIdx + 2, 8, 1, 4).setValues([["ยืนยันแล้ว", confirmedBy, r[9], nowStr]]);
 
-  const roundId = String(r[1] || "").trim();
-  const discordUserId = String(r[2] || "").trim();
-  const memberName = String(r[3] || "").trim();
-  const number = String(r[4] || "").trim();
-  const qty = Math.max(1, Math.round(parseNum(r[5])));
-  const totalCost = Math.abs(parseNum(r[6]));
+  let totalQty = 0;
+  let totalCost = 0;
+  const nums = [];
+  pending.forEach((m) => {
+    tickets.getRange(m.idx + 2, 8, 1, 4).setValues([["ยืนยันแล้ว", confirmedBy, m.row[9], nowStr]]);
+    totalQty += Math.max(1, Math.round(parseNum(m.row[5])));
+    totalCost += Math.abs(parseNum(m.row[6]));
+    nums.push(String(m.row[4] || "").trim());
+  });
+
+  const first = pending[0].row;
+  const roundId = String(first[1] || "").trim();
+  const discordUserId = String(first[2] || "").trim();
+  const memberName = String(first[3] || "").trim();
+  const numberDisplay = nums.join(", ");
 
   // หาข้อมูลรอบ + อัปเดตยอดรวม
   const rLast = rounds.getLastRow();
@@ -1624,7 +1714,7 @@ function handleLottoConfirm(data) {
     }
   }
 
-  let totals = { totalSold: qty, totalPool: totalCost };
+  let totals = { totalSold: totalQty, totalPool: totalCost };
   if (round) {
     totals = recalcLottoRoundTotals(rounds, tickets, round);
   }
@@ -1636,7 +1726,7 @@ function handleLottoConfirm(data) {
     const txSheet = ss.getSheetByName(CONFIG.SHEETS.TRANSACTIONS);
     if (txSheet && totalCost > 0) {
       txId = generateNextId(txSheet, "TX");
-      const desc = `ซื้อล็อตโต้ เลข ${number} ×${qty} ใบ (${round ? round.title : roundId})`;
+      const desc = `ซื้อล็อตโต้ เลข ${numberDisplay} (${totalQty} ใบ • ${round ? round.title : roundId})`;
       txSheet.appendRow([
         txId,
         today,
@@ -1647,7 +1737,7 @@ function handleLottoConfirm(data) {
         totalCost,
         "",
         confirmedBy,
-        `อ้างอิงโพย ${ticketId} • รอบ ${roundId}`
+        `อ้างอิงโพย ${ticketRef} • รอบ ${roundId}`
       ]);
     }
   }
@@ -1658,40 +1748,58 @@ function handleLottoConfirm(data) {
     round,
     totalSold: totals.totalSold,
     totalPool: totals.totalPool,
-    ticket: { ticketId, roundId, discordUserId, memberName, number, qty, totalCost, status: "ยืนยันแล้ว", confirmedBy }
+    ticket: { ticketId: ticketRef, roundId, discordUserId, memberName, number: numberDisplay, qty: totalQty, totalCost, status: "ยืนยันแล้ว", confirmedBy }
   };
 }
 
 function handleLottoCancel(data) {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const { tickets } = getOrCreateLottoSheets(ss);
-  const ticketId = String(data.ticketId || "").trim();
+  const ticketRef = String(data.ticketId || "").trim();
+  const targetIds = expandTicketIdRef(ticketRef);
   const cancelledBy = String(data.cancelledBy || "เหรัญญิกกิลด์").trim();
-  if (!ticketId) throw new Error("ไม่พบรหัสโพย (TicketID)");
+  if (!targetIds.length) throw new Error("ไม่พบรหัสโพย (TicketID)");
 
   const lastRow = tickets.getLastRow();
   if (lastRow < 2) throw new Error("ไม่พบข้อมูลโพย");
   const rows = tickets.getRange(2, 1, lastRow - 1, 11).getValues();
+
+  const targetSet = {};
+  targetIds.forEach((id) => { targetSet[id] = true; });
+
+  const matched = [];
   for (let i = 0; i < rows.length; i++) {
-    if (String(rows[i][0] || "").trim() === ticketId) {
-      const curStatus = String(rows[i][7] || "").trim();
-      if (curStatus === "ยืนยันแล้ว") throw new Error(`โพย ${ticketId} ยืนยันรับเงินไปแล้ว ไม่สามารถยกเลิกได้`);
-      if (curStatus === "ยกเลิก") throw new Error(`โพย ${ticketId} ถูกยกเลิกไปแล้ว`);
-      const nowStr = Utilities.formatDate(new Date(), "Asia/Bangkok", "yyyy-MM-dd HH:mm:ss");
-      tickets.getRange(i + 2, 8, 1, 4).setValues([["ยกเลิก", cancelledBy, rows[i][9], nowStr]]);
-      return {
-        ok: true,
-        ticket: {
-          ticketId,
-          memberName: String(rows[i][3] || "").trim(),
-          number: String(rows[i][4] || "").trim(),
-          qty: Math.max(1, Math.round(parseNum(rows[i][5]))),
-          status: "ยกเลิก"
-        }
-      };
-    }
+    const tid = String(rows[i][0] || "").trim();
+    if (targetSet[tid]) matched.push({ idx: i, row: rows[i] });
   }
-  throw new Error(`ไม่พบโพย ${ticketId}`);
+  if (!matched.length) throw new Error(`ไม่พบโพย ${ticketRef}`);
+
+  const pending = matched.filter((m) => String(m.row[7] || "").trim() === "รอยืนยัน");
+  if (!pending.length) {
+    const firstSt = String(matched[0].row[7] || "").trim();
+    if (firstSt === "ยืนยันแล้ว") throw new Error(`โพย ${ticketRef} ยืนยันรับเงินไปแล้ว ไม่สามารถยกเลิกได้`);
+    throw new Error(`โพย ${ticketRef} ถูกยกเลิกไปแล้ว`);
+  }
+
+  const nowStr = Utilities.formatDate(new Date(), "Asia/Bangkok", "yyyy-MM-dd HH:mm:ss");
+  let totalQty = 0;
+  const nums = [];
+  pending.forEach((m) => {
+    tickets.getRange(m.idx + 2, 8, 1, 4).setValues([["ยกเลิก", cancelledBy, m.row[9], nowStr]]);
+    totalQty += Math.max(1, Math.round(parseNum(m.row[5])));
+    nums.push(String(m.row[4] || "").trim());
+  });
+
+  return {
+    ok: true,
+    ticket: {
+      ticketId: ticketRef,
+      memberName: String(pending[0].row[3] || "").trim(),
+      number: nums.join(", "),
+      qty: totalQty,
+      status: "ยกเลิก"
+    }
+  };
 }
 
 function handleLottoBoard() {

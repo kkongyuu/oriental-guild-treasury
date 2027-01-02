@@ -261,9 +261,10 @@ function buildBoardEmbed(res) {
 }
 
 function buildTicketPendingMessage(ticket, round) {
+  const numLabel = ticket.qty > 1 ? `เลขที่สุ่มได้ (${ticket.qty} ใบไม่ซ้ำ)` : `เลขที่เลือก (1 ใบ)`;
   const embed = baseEmbed(
     `✦ จองเลขล็อตโต้สำเร็จ | ${ticket.ticketId}`,
-    `\`\`\`fix\nเลขที่เลือก: ${ticket.number}  (${ticket.qty} ใบ)\nยอดที่ต้องโอน: ${formatNum(ticket.totalCost)} GILL\n\`\`\`ผู้ซื้อ: <@${ticket.discordUserId}> (**${ticket.memberName}**)\nกรุณาเทรดเงินให้เหรัญญิกในเกม แล้วรอเหรัญญิกกดปุ่มยืนยันด้านล่างครับ`,
+    `\`\`\`fix\n${numLabel}: ${ticket.number}\nยอดที่ต้องโอน: ${formatNum(ticket.totalCost)} GILL\n\`\`\`ผู้ซื้อ: <@${ticket.discordUserId}> (**${ticket.memberName}**)\nกรุณาเทรดเงินให้เหรัญญิกในเกม แล้วรอเหรัญญิกกดปุ่มยืนยันด้านล่างครับ`,
     0xf59e0b
   );
   embed.fields = [
