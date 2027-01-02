@@ -1265,10 +1265,15 @@ function handleUpdateGxpPayoutStatus(data) {
   if (newlyPaid.length > 0) {
     deductedAmount = newlyPaid.reduce((s, item) => s + item.reward, 0);
     const primaryRound = roundStats[newlyPaid[0].roundKey] || { total: newlyPaid.length, paid: newlyPaid.length, title: newlyPaid[0].reportTitle };
-    const isStaffRound = String(primaryRound.title || "").indexOf("เจ้าหน้าที่") !== -1;
-    const categoryName = isStaffRound ? "เงินเจ้าหน้าที่กิลด์" : "เงินรางวัลบริจาคประจำสัปดาห์";
+    const titleStr = String(primaryRound.title || "");
+    const isLottoRound = titleStr.indexOf("ล็อตโต้") === 0;
+    const isStaffRound = titleStr.indexOf("เจ้าหน้าที่") !== -1;
+    const categoryName = isLottoRound
+      ? "จ่ายรางวัลล็อตโต้กิลด์"
+      : (isStaffRound ? "เงินเจ้าหน้าที่กิลด์" : "เงินรางวัลบริจาคประจำสัปดาห์");
 
-    if (data.recordExpense !== false && deductedAmount > 0) {
+    // แบบ B: รางวัลล็อตโต้จ่ายจากกระเป๋าแจ็คพอต 70% แยกต่างหาก จึงไม่หักออกจากเงินกองกลางซ้ำ
+    if (!isLottoRound && data.recordExpense !== false && deductedAmount > 0) {
       const txSheet = ss.getSheetByName(CONFIG.SHEETS.TRANSACTIONS);
       if (txSheet) {
         txId = generateNextId(txSheet, "TX");
@@ -1304,14 +1309,18 @@ function handleUpdateGxpPayoutStatus(data) {
         lines.push(`… และอีก **${newlyPaid.length - maxLines}** คน`);
       }
 
+      const moneyBox = isLottoRound
+        ? `\`\`\`fix\nจ่ายจากกระเป๋าแจ็คพอตล็อตโต้: ${formatNum(deductedAmount)} ${CONFIG.CURRENCY}\n\`\`\``
+        : `\`\`\`diff\n- ${formatNum(deductedAmount)} ${CONFIG.CURRENCY}\n\`\`\``;
+
       const embed = {
         author: baseAuthor(),
         title: `✦ ${categoryName}${txId ? "  |  " + txId : ""}`,
-        description: `\`\`\`diff\n- ${formatNum(deductedAmount)} ${CONFIG.CURRENCY}\n\`\`\`**จ่ายรางวัลแล้ว (${newlyPaid.length} คน):**\n${lines.join("\n")}\n──────────────────────────`,
-        color: 0xe11d48,
+        description: `${moneyBox}**จ่ายรางวัลแล้ว (${newlyPaid.length} คน):**\n${lines.join("\n")}\n──────────────────────────`,
+        color: isLottoRound ? 0x10b981 : 0xe11d48,
         thumbnail: { url: ASSETS.RABBIT_MERCHANT },
         fields: [
-          { name: "หมวดหมู่", value: `\`รายจ่าย\` • ${categoryName}`, inline: true },
+          { name: "หมวดหมู่", value: isLottoRound ? "`แจ็คพอตล็อตโต้` (ไม่หักกองกลาง)" : `\`รายจ่าย\` • ${categoryName}`, inline: true },
           { name: "ความคืบหน้ารอบนี้", value: `**${primaryRound.paid} / ${primaryRound.total}** คน`, inline: true },
           { name: "ยอดกองกลางคงเหลือ", value: `**${formatNum(balance)} ${CONFIG.CURRENCY}**`, inline: true }
         ],
@@ -1719,25 +1728,28 @@ function handleLottoConfirm(data) {
     totals = recalcLottoRoundTotals(rounds, tickets, round);
   }
 
-  // บันทึกรายรับเข้าคลังกิลด์ (Transactions) อัตโนมัติ (ข้ามถ้าเป็นโหมดทดสอบบนดิสสำรอง)
+  // แบบ B: บันทึกเข้าคลังกิลด์ (Transactions) เฉพาะส่วนแบ่งกิลด์ (เช่น 30%) ทันที — อีก 70% แยกเป็นกระเป๋าแจ็คพอต
   let txId = "";
+  const jackpotPct = round ? round.jackpotPct : 70;
+  const guildPct = Math.max(0, 100 - jackpotPct);
+  const guildCut = Math.max(0, totalCost - Math.round((totalCost * jackpotPct) / 100));
   const isTestMode = data.testMode === true;
-  if (!isTestMode) {
+  if (!isTestMode && guildCut > 0) {
     const txSheet = ss.getSheetByName(CONFIG.SHEETS.TRANSACTIONS);
-    if (txSheet && totalCost > 0) {
+    if (txSheet) {
       txId = generateNextId(txSheet, "TX");
-      const desc = `ซื้อล็อตโต้ เลข ${numberDisplay} (${totalQty} ใบ • ${round ? round.title : roundId})`;
+      const desc = `ส่วนแบ่งล็อตโต้ ${guildPct}% — เลข ${numberDisplay} (${totalQty} ใบ • ${round ? round.title : roundId})`;
       txSheet.appendRow([
         txId,
         today,
         "รายรับ",
-        "ล็อตโต้กิลด์",
+        "ส่วนแบ่งล็อตโต้กิลด์",
         memberName,
         desc,
-        totalCost,
+        guildCut,
         "",
         confirmedBy,
-        `อ้างอิงโพย ${ticketRef} • รอบ ${roundId}`
+        `อ้างอิงโพย ${ticketRef} • ยอดซื้อรวม ${formatNum(totalCost)} ${CONFIG.CURRENCY} (แจ็คพอต ${jackpotPct}%)`
       ]);
     }
   }
@@ -1745,6 +1757,8 @@ function handleLottoConfirm(data) {
   return {
     ok: true,
     txId,
+    guildCut,
+    guildPct,
     round,
     totalSold: totals.totalSold,
     totalPool: totals.totalPool,

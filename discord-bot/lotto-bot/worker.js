@@ -471,14 +471,17 @@ async function handleButtonClick(interaction, env) {
       });
       const t = res.ticket;
       const isTest = String(env.LOTTO_TEST_MODE || "").toLowerCase() === "true";
-      const embed = baseEmbed(
-        `✦ ยืนยันรับเงินล็อตโต้แล้ว | ${t.ticketId}`,
-        `\`\`\`diff\n+ เลข ${t.number} ×${t.qty} ใบ (${formatNum(t.totalCost)} GILL)\n\`\`\`ผู้ซื้อ: <@${t.discordUserId}> (**${t.memberName}**)\n${isTest ? "🧪 *โหมดทดสอบ: ยังไม่ได้บวกเงินเข้าบัญชีคลังกิลด์จริง*" : `บันทึกเข้าคลังกิลด์เรียบร้อยแล้ว (\`${res.txId || "TX"}\`)`}`,
-        0x10b981
-      );
       const confRev = (res.totalSold || 0) * ((res.round && res.round.ticketPrice) || 0);
       const confGuildPct = Math.max(0, 100 - ((res.round && res.round.jackpotPct) || 0));
       const confGuildShare = Math.max(0, confRev - Math.round((confRev * ((res.round && res.round.jackpotPct) || 0)) / 100));
+      const thisGuildCut = res.guildCut !== undefined
+        ? res.guildCut
+        : Math.max(0, (t.totalCost || 0) - Math.round(((t.totalCost || 0) * ((res.round && res.round.jackpotPct) || 0)) / 100));
+      const embed = baseEmbed(
+        `✦ ยืนยันรับเงินล็อตโต้แล้ว | ${t.ticketId}`,
+        `\`\`\`diff\n+ เลข ${t.number} ×${t.qty} ใบ (${formatNum(t.totalCost)} GILL)\n\`\`\`ผู้ซื้อ: <@${t.discordUserId}> (**${t.memberName}**)\n${isTest ? "🧪 *โหมดทดสอบ: ยังไม่ได้บวกเงินเข้าบัญชีคลังกิลด์จริง*" : `เข้ากองกลางกิลด์ **+${formatNum(thisGuildCut)} GILL** (${confGuildPct}% • \`${res.txId || "TX"}\`) | แยกเข้าแจ็คพอต ${100 - confGuildPct}%`}`,
+        0x10b981
+      );
       embed.fields = [
         { name: "ยืนยันโดย", value: `**${member.name}**`, inline: true },
         { name: "แจ็คพอตสะสม", value: `**${formatNum(res.totalPool)} GILL**`, inline: true },
